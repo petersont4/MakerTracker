@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Location;
 use App\Support\Environment;
 use Database\Seeders\SampleDataSeeder;
 use Illuminate\Console\Attributes\Description;
@@ -10,6 +11,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 use function Laravel\Prompts\confirm;
 
@@ -40,6 +42,9 @@ class ResetSampleData extends Command
         if ($this->call('migrate:fresh', ['--force' => true]) !== self::SUCCESS) {
             return self::FAILURE;
         }
+
+        // The places these were photos of are gone.
+        Storage::disk(Location::PHOTO_DISK)->deleteDirectory(Location::PHOTO_FOLDER);
 
         $this->restoreAccounts($accounts);
 
