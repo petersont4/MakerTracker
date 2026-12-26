@@ -170,7 +170,7 @@ class StockActions
             ->required();
     }
 
-    /** Why something is gone. It can be left blank. */
+    /** Why something is gone. Every Shrink needs one. */
     public static function reason(): Select
     {
         return ReusableTextSelect::make('reason', fn () => StockChange::query()

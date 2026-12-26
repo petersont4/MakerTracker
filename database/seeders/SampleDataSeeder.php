@@ -290,11 +290,11 @@ class SampleDataSeeder extends Seeder
         $black = $spoolOf('Sample Filament PLA Black');
         $black->supply->useFromSpool($black, 640, 'Drawer boxes');
         $black->supply->useFromSpool($black, 335.5, 'Cable clips');
-        $black->supply->finishSpool($black);
+        $black->supply->finishSpool($black, 'Tangled');
 
         $orange = $spoolOf('Sample Filament PETG Orange');
         $orange->supply->useFromSpool($orange, 710, 'Wall hooks');
-        $orange->supply->weighSpool($orange, 415, $orange->supply->filamentBrand->emptySpools()->where('name', 'Cardboard')->sole());
+        $orange->supply->weighSpool($orange, 415, $orange->supply->filamentBrand->emptySpools()->where('name', 'Cardboard')->sole(), 'Failed print');
 
         $blue = $spoolOf('Example Plastics PLA Blue');
         $blue->supply->useFromSpool($blue, 128.4, 'Board brackets');

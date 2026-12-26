@@ -93,6 +93,13 @@ class SpoolActions
                 // Asked in the browser while typing, so it is there before Save is clicked.
                 StockActions::reason()
                     ->label('Reason for the Shrink')
+                    ->required(function (Get $get) use ($record) {
+                        $emptySpool = EmptySpool::query()->find($get('empty_spool_id'));
+
+                        return $emptySpool !== null && is_numeric($get('weight'))
+                            && round($get('weight') - $emptySpool->weight, 3) < $record->left();
+                    })
+                    ->markAsRequired()
                     ->visibleJs(self::isLessThanRecordedJs($record)),
             ])
             ->action(function (Component $livewire, Spool $record, array $data) {
@@ -131,7 +138,7 @@ class SpoolActions
             ->requiresConfirmation()
             ->modalDescription(fn (Spool $record) => "The {$record->formattedLeft()} that is still recorded is saved as Shrink.")
             ->schema([
-                StockActions::reason(),
+                StockActions::reason()->required(),
             ])
             ->action(function (Component $livewire, Spool $record, array $data) {
                 $record->supply->finishSpool($record, $data['reason'] ?? null);

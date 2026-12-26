@@ -198,12 +198,12 @@ class FilamentSpoolsTest extends TestCase
     {
         $spool = $this->spool();
         $plastic = $spool->supply->filamentBrand->emptySpools()->sole();
-        $weigh = fn (float $weight) => Livewire::test(ListSpools::class)
-            ->callAction(TestAction::make('weigh')->table($spool), ['weight' => $weight])
+        $weigh = fn (float $weight, ?string $reason = null) => Livewire::test(ListSpools::class)
+            ->callAction(TestAction::make('weigh')->table($spool), ['weight' => $weight, 'reason' => $reason])
             ->assertHasNoFormErrors()
             ->assertNotified('Weight saved');
 
-        $weigh(1190);
+        $weigh(1190, 'Failed print');
         $this->assertSpool(960, $this->rack, $spool);
         $this->assertSame(-40.0, $spool->stockChanges()->where('type', StockChangeType::Shrink)->sole()->quantity);
         $this->assertSame($plastic->id, $spool->fresh()->empty_spool_id);
@@ -227,17 +227,27 @@ class FilamentSpoolsTest extends TestCase
             ->assertHasFormErrors(['weight']);
     }
 
-    public function test_a_weigh_in_that_is_lower_keeps_the_reason(): void
+    public function test_a_weigh_in_that_is_lower_needs_a_reason(): void
     {
         $spool = $this->spool();
         $reason = fn () => $spool->stockChanges()->latest('id')->value('reason');
 
-        foreach ([[1200, 'Failed print', 'Failed print'], [1190, null, StockChange::WEIGHED], [1210, 'Failed print', StockChange::WEIGHED]] as [$weight, $given, $saved]) {
+        foreach ([[1200, 'Failed print', 'Failed print'], [1210, 'Failed print', StockChange::WEIGHED]] as [$weight, $given, $saved]) {
             Livewire::test(ListSpools::class)
                 ->callAction(TestAction::make('weigh')->table($spool), ['weight' => $weight, 'reason' => $given])
                 ->assertHasNoFormErrors();
             $this->assertSame($saved, $reason());
         }
+
+        // Without a reason nothing is saved.
+        $left = $spool->left();
+        Livewire::test(ListSpools::class)
+            ->callAction(TestAction::make('weigh')->table($spool), ['weight' => 1190])
+            ->assertHasFormErrors(['reason' => 'required']);
+        Livewire::test(ViewSpool::class, ['record' => $spool->id])
+            ->callAction('finish')
+            ->assertHasFormErrors(['reason' => 'required']);
+        $this->assertSame($left, $spool->fresh()->left());
 
         Livewire::test(ViewSpool::class, ['record' => $spool->id])->callAction('finish', ['reason' => 'Thrown away'])->assertHasNoFormErrors();
         $this->assertSame('Thrown away', $reason());
@@ -259,7 +269,7 @@ class FilamentSpoolsTest extends TestCase
             ->assertHasNoFormErrors();
         $cardboard = $spool->supply->filamentBrand->emptySpools()->where('name', 'Cardboard')->sole();
 
-        $page->fillForm(['weight' => 1000])->callMountedAction()->assertHasNoFormErrors();
+        $page->fillForm(['weight' => 1000, 'reason' => 'Failed print'])->callMountedAction()->assertHasNoFormErrors();
         $this->assertSpool(860, $this->rack, $spool);
         $this->assertSame($cardboard->id, $spool->fresh()->empty_spool_id);
     }
@@ -284,7 +294,7 @@ class FilamentSpoolsTest extends TestCase
         $other = $this->buy($spool->supply, 1, $this->shelf)->spools()->sole();
 
         Livewire::test(ViewSpool::class, ['record' => $spool->id])
-            ->callAction('finish')
+            ->callAction('finish', ['reason' => 'Thrown away'])
             ->assertActionHidden('finish');
         $this->assertSpool(0, $this->rack, $spool);
 
