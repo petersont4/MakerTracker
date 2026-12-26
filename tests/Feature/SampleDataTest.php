@@ -1,0 +1,70 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\SiteSetting;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
+use Tests\TestCase;
+
+class SampleDataTest extends TestCase
+{
+    // The command empties the database, which can't happen inside RefreshDatabase's transaction.
+    use DatabaseMigrations;
+
+    public function test_a_reset_replaces_the_data_and_keeps_the_accounts(): void
+    {
+        $user = User::factory()->create(['username' => 'pat']);
+        SiteSetting::current()->save();
+
+        // Twice, because sample data from the last time must not get in the way.
+        foreach (range(1, 2) as $time) {
+            $this->artisan('app:reset-sample-data', ['--force' => true])->assertSuccessful();
+
+            $this->assertSame(0, SiteSetting::count());
+            $this->assertSame($user->password, User::query()->where('username', 'pat')->sole()->password);
+            $this->assertSame(4, User::count());
+        }
+    }
+
+    public function test_a_reset_asks_first(): void
+    {
+        SiteSetting::current()->save();
+        $database = config('database.connections.'.config('database.default').'.database');
+        $host = config('database.connections.'.config('database.default').'.host') ?? 'this computer';
+
+        $this->artisan('app:reset-sample-data')
+            ->expectsConfirmation("Delete everything in the database \"{$database}\" on {$host}, except the accounts?", 'no')
+            ->assertSuccessful();
+
+        $this->assertSame(1, SiteSetting::count());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function realSites(): array
+    {
+        return ['production' => ['production'], 'a short name for it' => ['prod'], 'a typing mistake' => ['develop']];
+    }
+
+    #[DataProvider('realSites')]
+    public function test_the_real_site_is_never_reset(string $environment): void
+    {
+        SiteSetting::current()->save();
+        $this->app['env'] = $environment;
+
+        $this->artisan('app:reset-sample-data', ['--force' => true])->assertFailed();
+        $this->assertSame(1, SiteSetting::count());
+
+        try {
+            $this->app->make(DatabaseSeeder::class)->__invoke();
+            $this->fail('Sample data was added to the real site.');
+        } catch (RuntimeException) {
+            $this->assertSame(0, User::count());
+        } finally {
+            $this->app['env'] = 'testing';
+        }
+    }
+}
