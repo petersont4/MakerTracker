@@ -8,6 +8,8 @@ use App\Exceptions\NotEnoughStock;
 use App\Filament\Purchases\PurchasesRelationManager;
 use App\Filament\Resources\FilamentBrands\Pages\ManageFilamentBrands;
 use App\Filament\Resources\FilamentMaterials\Pages\ManageFilamentMaterials;
+use App\Filament\Resources\Orders\ItemsRelationManager;
+use App\Filament\Resources\Orders\Pages\EditOrder;
 use App\Filament\Resources\Spools\Pages\AddSpools;
 use App\Filament\Resources\Spools\Pages\ListSpools;
 use App\Filament\Resources\Spools\Pages\ViewSpool;
@@ -20,6 +22,8 @@ use App\Filament\Stock\StockRelationManager;
 use App\Models\FilamentBrand;
 use App\Models\FilamentMaterial;
 use App\Models\Location;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Purchase;
 use App\Models\Spool;
 use App\Models\StockChange;
@@ -29,7 +33,9 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
 use Livewire\Livewire;
@@ -454,5 +460,81 @@ class FilamentSpoolsTest extends TestCase
             ->callAction(CreateAction::class, ['name' => 'PCTG'])
             ->assertHasNoFormErrors();
         $this->assertTrue(FilamentMaterial::query()->where('name', 'PCTG')->exists());
+    }
+
+    public function test_filament_from_an_order_becomes_separate_spools(): void
+    {
+        $filament = $this->filament();
+        $order = Order::factory()->create(['shipping' => 6, 'tax' => 0]);
+        $item = OrderItem::factory()->for($order)->create(['supply_id' => $filament->id, 'packages' => 4, 'package_size' => 1000, 'package_cost' => 15]);
+
+        $page = Livewire::test(ItemsRelationManager::class, ['ownerRecord' => $order, 'pageClass' => EditOrder::class])
+            ->mountAction(TestAction::make('receive')->table($item));
+        $undo = Repeater::fake();
+        $page->fillForm(['rows' => [
+            ['order_item_id' => $item->id, 'packages' => 1.5, 'location_id' => $this->rack->id],
+        ]])
+            ->callMountedAction()
+            ->assertHasFormErrors();
+        $page->fillForm(['rows' => [
+            ['order_item_id' => $item->id, 'packages' => 2, 'location_id' => $this->rack->id],
+            ['order_item_id' => $item->id, 'packages' => 1, 'location_id' => $this->shelf->id],
+        ]])
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+        $undo();
+
+        [$first, $second, $third] = $filament->spools()->orderBy('id')->get()->all();
+        $page->assertNotified(Notification::make()->success()->title('Received')
+            ->body("Added {$first->number()}, {$second->number()} and {$third->number()}. The rest is still on order."));
+        $this->assertSpool(1000, $this->rack, $first);
+        $this->assertSpool(1000, $this->rack, $second);
+        $this->assertSpool(1000, $this->shelf, $third);
+        $this->assertSame([3, 1000.0], [$filament->spools()->count(), $filament->fresh()->quantityOnOrder()]);
+
+        // Its share of the shipping counts, also when that changes after it was used.
+        $filament->useFromSpool($first, 100);
+        $this->assertSame(16.5, $first->purchase->fresh()->package_cost);
+        $order->fresh()->update(['shipping' => 12]);
+        $this->assertSame(18.0, $first->purchase->fresh()->package_cost);
+        $this->assertSpool(900, $this->rack, $first);
+
+        // Taking back what was received takes its spools along, unless one was used.
+        $purchases = Livewire::test(PurchasesRelationManager::class, ['ownerRecord' => $filament->fresh(), 'pageClass' => EditSupply::class]);
+        $purchases->callAction(TestAction::make(DeleteAction::class)->table($first->purchase))->unmountAction();
+        $this->assertSpool(900, $this->rack, $first);
+        $purchases->callAction(TestAction::make(DeleteAction::class)->table($third->purchase));
+        $this->assertModelMissing($third);
+        $this->assertSame([2, 2000.0], [$filament->spools()->count(), $filament->fresh()->quantityOnOrder()]);
+    }
+
+    public function test_a_new_filament_can_be_added_from_an_order(): void
+    {
+        $existing = $this->filament();
+        $order = Order::factory()->create();
+        $item = OrderItem::factory()->for($order)->create(['supply_id' => Supply::factory()->create()->id]);
+        $new = TestAction::make('createOption')->schemaComponent('item');
+        $sameBrand = ['type' => 'filament', 'filament_brand_id' => $existing->filament_brand_id, 'filament_material_id' => $existing->filament_material_id];
+
+        // Both for a new line, and to change one that is there already.
+        foreach ([[TestAction::make(CreateAction::class)->table(), 'Green'], [TestAction::make(EditAction::class)->table($item), 'Pink']] as [$open, $color]) {
+            Livewire::test(ItemsRelationManager::class, ['ownerRecord' => $order->fresh(), 'pageClass' => EditOrder::class])
+                ->mountAction($open)
+                ->mountAction($new)
+                ->fillForm([...$sameBrand, 'color_name' => 'black'])
+                ->callMountedAction()
+                ->assertHasFormErrors(['color_name'])
+                ->fillForm(['color_name' => $color])
+                ->callMountedAction()
+                ->assertHasNoFormErrors()
+                ->assertSchemaStateSet(['package_size' => 1000])
+                ->fillForm(['packages' => 2, 'package_cost' => 20])
+                ->callMountedAction()
+                ->assertHasNoFormErrors();
+
+            $supply = Supply::query()->where('color_name', $color)->sole();
+            $this->assertSame([true, Unit::Grams, 2000.0], [$supply->isFilament(), $supply->unit, $supply->quantityOnOrder()]);
+            $this->assertStringEndsWith($color, $supply->name);
+        }
     }
 }

@@ -202,14 +202,6 @@ trait HasStock
         });
     }
 
-    /** The location, when there is one and no other. */
-    public function onlyLocationId(): ?int
-    {
-        $ids = $this->locations()->pluck('locations.id');
-
-        return $ids->count() === 1 ? $ids->first() : null;
-    }
-
     /**
      * How much there is in every location it has, also when that is nothing. Stock without a location comes last.
      *

@@ -13,6 +13,8 @@ use App\Filament\Spools\SpoolActions;
 use App\Filament\Spools\SpoolsRelationManager;
 use App\Filament\Stock\StockRelationManager;
 use App\Models\Location;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\PackageType;
 use App\Models\Purchase;
 use App\Models\Spool;
@@ -206,5 +208,24 @@ class RollsAndBottlesTest extends TestCase
         $purchase->delete();
 
         $this->assertSame([0, 0.0], [Spool::query()->count(), $supply->fresh()->totalStock()]);
+    }
+
+    public function test_what_arrives_from_an_order_is_tracked_one_by_one(): void
+    {
+        $resin = $this->supply(Unit::Milliliters, 'bottle');
+        $wire = $this->supply(Unit::Feet, null);
+        $order = Order::factory()->create();
+        $bottles = OrderItem::factory()->for($order)->create(['supply_id' => $resin->id, 'packages' => 3, 'package_size' => 500]);
+        $loose = OrderItem::factory()->for($order)->create(['supply_id' => $wire->id, 'packages' => 12.5, 'package_size' => 1]);
+
+        $order->receive([
+            ['order_item_id' => $bottles->id, 'packages' => 2, 'location_id' => $this->shelf->id],
+            ['order_item_id' => $loose->id, 'packages' => 12.5, 'location_id' => $this->drawer->id],
+        ]);
+
+        $spools = fn (Supply $supply) => $supply->spools()->orderBy('id')->get()->map(fn (Spool $spool) => [$spool->left(), $spool->location_id])->all();
+        $this->assertSame([[500.0, $this->shelf->id], [500.0, $this->shelf->id]], $spools($resin));
+        $this->assertSame([[12.5, $this->drawer->id]], $spools($wire));
+        $this->assertSame(500.0, $resin->fresh()->quantityOnOrder());
     }
 }
