@@ -17,6 +17,11 @@ class StockChange extends Model
     /** The reason of what a count changed when no other was given, and of a move that made up for a changed purchase. */
     public const COUNTED = 'Count';
 
+    /** The same for a spool that was weighed or marked as empty. */
+    public const WEIGHED = 'Weighed';
+
+    public const EMPTIED = 'Empty';
+
     public const PURCHASE_CHANGED = 'Purchase changed';
 
     /**

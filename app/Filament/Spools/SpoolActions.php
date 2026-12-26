@@ -18,6 +18,7 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Js;
 use Livewire\Component;
 
 /** The buttons that change a spool. They work in the lists of spools, and on the page of one. */
@@ -89,10 +90,14 @@ class SpoolActions
                     })
                     ->autofocus()
                     ->required(),
+                // Asked in the browser while typing, so it is there before Save is clicked.
+                StockActions::reason()
+                    ->label('Reason for the Shrink')
+                    ->visibleJs(self::isLessThanRecordedJs($record)),
             ])
             ->action(function (Component $livewire, Spool $record, array $data) {
                 $emptySpool = $record->supply->filamentBrand->emptySpools()->findOrFail($data['empty_spool_id']);
-                $difference = $record->supply->weighSpool($record, (float) $data['weight'], $emptySpool);
+                $difference = $record->supply->weighSpool($record, (float) $data['weight'], $emptySpool, $data['reason'] ?? null);
 
                 self::done($livewire, $record, 'Weight saved', match (true) {
                     $difference < 0 => Unit::Grams->format(-$difference).' saved as Shrink.',
@@ -125,8 +130,11 @@ class SpoolActions
             ->visible(fn (Spool $record) => $record->left() > 0)
             ->requiresConfirmation()
             ->modalDescription(fn (Spool $record) => "The {$record->formattedLeft()} that is still recorded is saved as Shrink.")
-            ->action(function (Component $livewire, Spool $record) {
-                $record->supply->finishSpool($record);
+            ->schema([
+                StockActions::reason(),
+            ])
+            ->action(function (Component $livewire, Spool $record, array $data) {
+                $record->supply->finishSpool($record, $data['reason'] ?? null);
                 self::done($livewire, $record, 'Spool marked as empty');
             });
     }
@@ -165,6 +173,13 @@ class SpoolActions
         }
 
         return 'That is '.Unit::Grams->format(round($weight - $emptySpool->weight, 3))." without the spool. {$recorded}";
+    }
+
+    private static function isLessThanRecordedJs(Spool $spool): string
+    {
+        $emptySpools = Js::from($spool->supply->filamentBrand->emptySpools()->pluck('weight', 'id'));
+
+        return "((weight, empty) => empty !== undefined && ! [null, undefined, ''].includes(weight) && Number(weight) >= empty && Number(weight) - empty < {$spool->left()})(\$get('weight'), {$emptySpools}[\$get('empty_spool_id')])";
     }
 
     private static function offerToWeigh(Spool $spool, string $message): void

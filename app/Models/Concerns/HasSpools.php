@@ -73,9 +73,10 @@ trait HasSpools
      * Saves how much is really left. Less than recorded is Shrink. More was found, at no cost.
      *
      * @param  float  $scaleWeight  What the scale shows, with the spool itself.
+     * @param  ?string  $reason  Why there is less. It isn't used when there is more.
      * @return float How much more than recorded there was. Below 0 when it was less.
      */
-    public function weighSpool(Spool $spool, float $scaleWeight, EmptySpool $emptySpool): float
+    public function weighSpool(Spool $spool, float $scaleWeight, EmptySpool $emptySpool, ?string $reason = null): float
     {
         $left = round($scaleWeight - $emptySpool->weight, 3);
 
@@ -85,13 +86,13 @@ trait HasSpools
 
         $spool->update(['empty_spool_id' => $emptySpool->id]);
 
-        return $this->correctSpool($spool, $left, 'Weighed');
+        return $this->correctSpool($spool, $left, StockChange::WEIGHED, $reason);
     }
 
     /** Saves that a spool is finished. What was left according to the records is Shrink. */
-    public function finishSpool(Spool $spool): void
+    public function finishSpool(Spool $spool, ?string $reason = null): void
     {
-        $this->correctSpool($spool, 0, 'Empty');
+        $this->correctSpool($spool, 0, StockChange::EMPTIED, $reason);
     }
 
     public function moveSpool(Spool $spool, ?int $locationId): void
@@ -109,18 +110,18 @@ trait HasSpools
         });
     }
 
-    private function correctSpool(Spool $spool, float $left, string $reason): float
+    private function correctSpool(Spool $spool, float $left, string $usualReason, ?string $reason): float
     {
         $difference = 0.0;
 
-        $this->changeStock(function (string $batch) use ($spool, $left, $reason, &$difference) {
+        $this->changeStock(function (string $batch) use ($spool, $left, $usualReason, $reason, &$difference) {
             $spool = $this->currentSpool($spool);
             $difference = round($left - $spool->left(), 3);
 
             if ($difference < 0) {
-                $this->takeOffSpool($spool, -$difference, StockChangeType::Shrink, $reason, $batch);
+                $this->takeOffSpool($spool, -$difference, StockChangeType::Shrink, $reason ?? $usualReason, $batch);
             } elseif ($difference > 0) {
-                $this->record(StockChangeType::Found, $difference, $spool->location_id, $reason, $batch, spool: $spool);
+                $this->record(StockChangeType::Found, $difference, $spool->location_id, $usualReason, $batch, spool: $spool);
             }
         });
 

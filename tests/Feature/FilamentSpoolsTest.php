@@ -22,12 +22,14 @@ use App\Models\FilamentMaterial;
 use App\Models\Location;
 use App\Models\Purchase;
 use App\Models\Spool;
+use App\Models\StockChange;
 use App\Models\Supply;
 use App\Models\User;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
 use Livewire\Livewire;
@@ -223,6 +225,28 @@ class FilamentSpoolsTest extends TestCase
         Livewire::test(ListSpools::class)
             ->callAction(TestAction::make('weigh')->table($spool), ['weight' => 229])
             ->assertHasFormErrors(['weight']);
+    }
+
+    public function test_a_weigh_in_that_is_lower_keeps_the_reason(): void
+    {
+        $spool = $this->spool();
+        $reason = fn () => $spool->stockChanges()->latest('id')->value('reason');
+
+        foreach ([[1200, 'Failed print', 'Failed print'], [1190, null, StockChange::WEIGHED], [1210, 'Failed print', StockChange::WEIGHED]] as [$weight, $given, $saved]) {
+            Livewire::test(ListSpools::class)
+                ->callAction(TestAction::make('weigh')->table($spool), ['weight' => $weight, 'reason' => $given])
+                ->assertHasNoFormErrors();
+            $this->assertSame($saved, $reason());
+        }
+
+        Livewire::test(ViewSpool::class, ['record' => $spool->id])->callAction('finish', ['reason' => 'Thrown away'])->assertHasNoFormErrors();
+        $this->assertSame('Thrown away', $reason());
+
+        // The reasons that the app fills in itself are not in the list.
+        Livewire::test(ListSpools::class)
+            ->removeTableFilters()
+            ->mountAction(TestAction::make('weigh')->table($spool))
+            ->assertFormFieldExists('reason', fn (Select $field) => array_keys($field->getOptions()) === ['Failed print', 'Thrown away']);
     }
 
     public function test_a_brand_can_have_several_empty_spools(): void

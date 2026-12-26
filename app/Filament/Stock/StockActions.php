@@ -166,12 +166,13 @@ class StockActions
             ->required();
     }
 
-    private static function reason(): Select
+    /** Why something is gone. It can be left blank. */
+    public static function reason(): Select
     {
         return ReusableTextSelect::make('reason', fn () => StockChange::query()
             ->where('type', StockChangeType::Shrink)
             ->whereNotNull('reason')
-            ->whereNot('reason', StockChange::COUNTED)
+            ->whereNotIn('reason', [StockChange::COUNTED, StockChange::WEIGHED, StockChange::EMPTIED])
             ->distinct()
             ->pluck('reason'), 'reason')
             ->placeholder('None');
