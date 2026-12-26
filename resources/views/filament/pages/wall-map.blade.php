@@ -5,7 +5,7 @@
 <x-filament-panels::page>
     <x-filament::section>
         <x-filament::input.wrapper prefix-icon="heroicon-m-magnifying-glass">
-            <x-filament::input type="search" wire:model.live.debounce.300ms="find" placeholder="Find a drawer, compartment, shelf or bin" aria-label="Find a place" />
+            <x-filament::input type="search" wire:model.live.debounce.300ms="find" placeholder="Find a drawer, compartment, shelf or bin" aria-label="Find a place" autocomplete="off" />
         </x-filament::input.wrapper>
 
         @if (trim($find) !== '')

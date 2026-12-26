@@ -178,7 +178,6 @@ class LocationForm
             ->required(fn (Get $get) => ! self::typeFrom($get('type'))->isOnGrid())
             ->trim()
             ->maxLength(255)
-            ->autocomplete('off')
             ->rule(fn (Get $get, ?Location $record) => function (string $attribute, mixed $value, Closure $fail) use ($get, $record) {
                 // On a grid the position tells two places with the same label apart.
                 if (self::typeFrom($get('type'))->isOnGrid()) {
