@@ -16,6 +16,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Js;
 use Livewire\Component;
 
 /**
@@ -40,10 +41,14 @@ class StockActions
             ->schema(fn (Component $livewire, mixed $record) => [
                 self::location($livewire, $record),
                 self::quantity(self::supply($livewire, $record))->minValue(0),
+                // Asked in the browser while typing, so it is there before Save is clicked.
+                self::reason()
+                    ->label('Reason for the Shrink')
+                    ->visibleJs(self::isLessThanRecordedJs(self::supply($livewire, $record))),
             ])
             ->action(function (Action $action, Component $livewire, mixed $record, array $data) {
                 $supply = self::supply($livewire, $record);
-                $changes = self::attempt($action, fn () => $supply->countStock((float) $data['quantity'], self::locationId($data['location'])));
+                $changes = self::attempt($action, fn () => $supply->countStock((float) $data['quantity'], self::locationId($data['location']), $data['reason'] ?? null));
 
                 $descriptions = [
                     StockChangeType::Shrink->value => 'saved as Shrink',
@@ -64,12 +69,7 @@ class StockActions
             ->schema(fn (Component $livewire, mixed $record) => [
                 self::location($livewire, $record),
                 self::quantity(self::supply($livewire, $record))->rule('gt:0'),
-                ReusableTextSelect::make('reason', fn () => StockChange::query()
-                    ->where('type', StockChangeType::Shrink)
-                    ->whereNotNull('reason')
-                    ->whereNot('reason', StockChange::COUNTED)
-                    ->distinct()
-                    ->pluck('reason'), 'reason'),
+                self::reason(),
             ])
             ->action(function (Action $action, Component $livewire, mixed $record, array $data) {
                 self::attempt($action, fn () => self::supply($livewire, $record)
@@ -166,6 +166,25 @@ class StockActions
             ->required();
     }
 
+    private static function reason(): Select
+    {
+        return ReusableTextSelect::make('reason', fn () => StockChange::query()
+            ->where('type', StockChangeType::Shrink)
+            ->whereNotNull('reason')
+            ->whereNot('reason', StockChange::COUNTED)
+            ->distinct()
+            ->pluck('reason'), 'reason')
+            ->placeholder('None');
+    }
+
+    private static function isLessThanRecordedJs(Supply $supply): string
+    {
+        $recorded = collect($supply->stockList())
+            ->mapWithKeys(fn (array $stock) => [$stock['location']?->id ?? self::NO_LOCATION => $stock['quantity']]);
+
+        return "![null, ''].includes(\$get('quantity') ?? null) && Number(\$get('quantity')) < (".Js::from($recorded)."[\$get('location')] ?? 0)";
+    }
+
     /** The row itself in the list of supplies. On the page of a supply, the supply that page is about. */
     private static function supply(Component $livewire, mixed $record): Supply
     {
@@ -181,6 +200,8 @@ class StockActions
     {
         Notification::make()->success()->title($title)->body($body)->send();
 
+        // The Stock tab made its rows before the change, and would show the old numbers.
+        $livewire->flushCachedTableRecords();
         $livewire->dispatch(self::CHANGED);
     }
 }

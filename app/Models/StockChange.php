@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['location_id', 'purchase_id', 'spool_id', 'cost_purchase_id', 'type', 'quantity', 'reason', 'batch', 'user_id'])]
 class StockChange extends Model
 {
-    /** The reason of what a count changed, and of a move that made up for a changed purchase. */
+    /** The reason of what a count changed when no other was given, and of a move that made up for a changed purchase. */
     public const COUNTED = 'Count';
 
     public const PURCHASE_CHANGED = 'Purchase changed';
