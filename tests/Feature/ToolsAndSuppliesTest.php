@@ -137,11 +137,10 @@ class ToolsAndSuppliesTest extends TestCase
             ->fillForm(['purchase' => ['packages' => 1.5, 'package_cost' => 19.99]])
             ->assertSee('How many spools')
             ->assertSee('Cost per spool')
-            ->assertSee('Each spool holds')
+            ->assertSee('Weight per spool')
             ->call('create')
             ->assertHasFormErrors(['purchase.packages' => 'integer', 'purchase.package_size' => 'required'])
             ->fillForm(['purchase' => ['packages' => 2, 'package_size' => 1000]])
-            ->assertSee('That is $0.02 per gram.')
             ->call('create')
             ->assertHasNoFormErrors();
 

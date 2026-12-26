@@ -5,12 +5,10 @@ namespace App\Filament\Purchases;
 use App\Enums\Unit;
 use App\Filament\ReusableTextSelect;
 use App\Models\Purchase;
-use App\Support\Money;
 use Closure;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -41,16 +39,13 @@ class PurchaseFields
                 })
                 ->helperText('Leave blank if you don\'t know.')
                 ->prefix('$')
-                ->minValue(0)
-                ->live(onBlur: true),
+                ->minValue(0),
             self::number('package_size', decimals: fn () => $unit()->isWhole() ? 0 : 3)
-                ->label(fn () => 'Each '.($package() ?? 'one').' holds')
+                ->label(fn () => $unit()->measure().' per '.($package() ?? 'package'))
                 ->suffix(fn () => $unit()->symbol())
-                ->helperText(fn (Get $get) => self::costPerUnit($get('package_cost'), $get('package_size'), $unit()))
                 ->default($usualSize)
                 ->rule('gt:0')
                 ->required()
-                ->live(onBlur: true)
                 // Also shown when an older purchase came in packages and the supply no longer does.
                 ->visible(fn (?Model $record) => $package() !== null || ($record instanceof Purchase && $record->package_size != 1))
                 ->columnSpanFull(),
@@ -79,14 +74,5 @@ class PurchaseFields
                 'decimal' => fn () => 'Use at most '.$decimals().' decimals.',
                 'gt' => 'This has to be more than 0.',
             ]);
-    }
-
-    private static function costPerUnit(mixed $cost, mixed $size, Unit $unit): ?string
-    {
-        if (! is_numeric($cost) || ! is_numeric($size) || $size <= 0) {
-            return null;
-        }
-
-        return 'That is '.Money::perUnit($cost / $size).' per '.$unit->singular().'.';
     }
 }

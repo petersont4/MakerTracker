@@ -37,6 +37,17 @@ enum Unit: string implements HasLabel
         };
     }
 
+    /** What an amount of it is called, as in "Weight per spool". */
+    public function measure(): string
+    {
+        return match ($this) {
+            self::Pieces => 'Pieces',
+            self::Feet, self::Meters => 'Length',
+            self::Grams => 'Weight',
+            self::Milliliters => 'Volume',
+        };
+    }
+
     /** The short form that goes after a number. */
     public function symbol(): string
     {
