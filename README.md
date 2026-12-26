@@ -74,6 +74,19 @@ The **Stock history** tab shows every change, and can undo them. In the code, a 
 such: it is what all rows in `stock_changes` add up to, so make changes with the methods in
 `app/Models/Concerns/HasStock.php`.
 
+## Orders
+
+An order holds what was ordered, where, and what shipping and tax cost. Its items are **On order** until they are
+received or canceled, and don't count as stock before that.
+
+- **Receive** turns items into purchases, in the location that is chosen for each. Part of an order can be received,
+  and one item can be split over several locations.
+- Shipping and tax are spread over all items by price, so a purchase has the cost that was really paid. When the
+  order changes later, its purchases change along with it.
+- **Cancel** is for what never arrives, or arrived broken.
+- To take back something that was received, delete its purchase on the page of the tool or supply. It is then on
+  order again.
+
 ## A test site with sample data
 
 Set `APP_ENV=dev` in the `.env` of a site that is only for testing. The bottom of every page then
@@ -105,11 +118,12 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 
 | Folder | What is in it |
 | --- | --- |
-| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `StockChange` (what went in or out of stock), and `Location` (a place things are kept) |
+| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), and `Location` (a place things are kept) |
 | `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
 | `app/Filament/Purchases` | What the tool and supply pages share: the fields, list and columns for purchases |
 | `app/Filament/Stock` | The Stock and Stock history tabs, and the Count, Shrink and Move buttons |
+| `app/Filament/Orders` | What pages share about orders: the fields of an item, the Receive and Cancel buttons, and the On order column |
 | `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |
 | `app/Filament/Locations` | What the tool and supply pages share: the Locations field, with its map |
 | `app/Enums/Unit.php` | What supplies can be counted in |
