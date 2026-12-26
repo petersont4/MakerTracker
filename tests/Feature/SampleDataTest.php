@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Customer;
 use App\Models\Location;
+use App\Models\Order;
 use App\Models\Project;
 use App\Models\SiteSetting;
 use App\Models\Supply;
@@ -32,7 +33,8 @@ class SampleDataTest extends TestCase
             $this->assertSame(0, SiteSetting::count());
             $this->assertSame($user->password, User::query()->where('username', 'pat')->sole()->password);
             $this->assertSame(4, User::count());
-            $this->assertSame(5, Tool::count());
+            $this->assertSame(6, Tool::count());
+            $this->assertSame([3, 2, 1], [Order::count(), Order::query()->open()->count(), Order::query()->late()->count()]);
             $this->assertSame(8, Supply::count());
             $this->assertSame(3, Customer::count());
             $this->assertSame(6, Project::count());

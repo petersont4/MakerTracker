@@ -4,20 +4,21 @@ namespace App\Filament\Purchases;
 
 use App\Enums\Unit;
 use App\Filament\Locations\LocationField;
+use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Stock\StockActions;
 use App\Models\Purchase;
 use App\Models\Supply;
 use App\Support\Money;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Support\Number;
-use Illuminate\Support\Str;
 
 /** The list of purchases on the page of a tool or a supply. */
 class PurchasesRelationManager extends RelationManager
@@ -49,6 +50,7 @@ class PurchasesRelationManager extends RelationManager
     {
         return $table
             ->modelLabel('purchase')
+            ->modifyQueryUsing(fn ($query) => $query->with('orderItem'))
             // The newest first. Ones without a date come last.
             ->defaultSort(fn ($query) => $query->orderByDesc('purchased_on')->orderByDesc('id'))
             ->columns([
@@ -66,7 +68,7 @@ class PurchasesRelationManager extends RelationManager
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('quantity')
-                    ->formatStateUsing(fn (Purchase $record) => $this->describeQuantity($record))
+                    ->formatStateUsing(fn (Purchase $record) => $this->getOwnerRecord()->describeQuantity($record->packages, $record->package_size))
                     ->sortable(),
                 TextColumn::make('package_cost')
                     ->label(fn () => 'Cost per '.($this->package() ?? $this->unit()->singular()))
@@ -91,12 +93,23 @@ class PurchasesRelationManager extends RelationManager
             ])
             ->recordActions([
                 // Only the icons, so that the columns fit.
+                // The details of something that was ordered come from the order.
+                Action::make('order')
+                    ->label('Open order')
+                    ->tooltip('Open order')
+                    ->icon(Heroicon::OutlinedTruck)
+                    ->color('gray')
+                    ->iconButton()
+                    ->visible(fn (Purchase $record) => $record->order_item_id !== null)
+                    ->url(fn (Purchase $record) => OrderResource::getUrl('edit', ['record' => $record->orderItem->order_id])),
                 EditAction::make()
                     ->iconButton()
+                    ->visible(fn (Purchase $record) => $record->order_item_id === null)
                     ->using(fn (EditAction $action, Purchase $record, array $data) => StockActions::attempt($action, fn () => $record->update($data)))
                     ->after(fn () => $this->dispatch(StockActions::CHANGED)),
                 DeleteAction::make()
                     ->iconButton()
+                    ->modalDescription(fn (Purchase $record) => $record->order_item_id === null ? null : 'It was received from an order, and will be on order again.')
                     ->using(fn (DeleteAction $action, Purchase $record) => StockActions::attempt($action, fn () => $record->delete()))
                     ->after(fn () => $this->dispatch(StockActions::CHANGED)),
             ])
@@ -111,17 +124,5 @@ class PurchasesRelationManager extends RelationManager
     private function package(): ?string
     {
         return $this->getOwnerRecord()->purchasePackage();
-    }
-
-    /** Such as "2 spools of 1,000 g", or "12.5 ft" for something bought loose. */
-    private function describeQuantity(Purchase $purchase): string
-    {
-        $size = $this->unit()->format($purchase->package_size);
-
-        return match (true) {
-            $this->package() !== null => Number::format($purchase->packages, maxPrecision: 3).' '.Str::plural($this->package(), $purchase->packages).' of '.$size,
-            $purchase->package_size != 1 => Number::format($purchase->packages, maxPrecision: 3).' x '.$size,
-            default => $this->unit()->format($purchase->quantity),
-        };
     }
 }

@@ -27,4 +27,12 @@ trait HasLocations
             ->sort(SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
     }
+
+    /** The location, when there is one and no other. */
+    public function onlyLocationId(): ?int
+    {
+        $ids = $this->locations()->pluck('locations.id');
+
+        return $ids->count() === 1 ? $ids->first() : null;
+    }
 }

@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Enums\Unit;
 use App\Models\Customer;
 use App\Models\Location;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\PackageType;
 use App\Models\Project;
 use App\Models\ProjectStatus;
@@ -39,6 +41,7 @@ class SampleDataSeeder extends Seeder
         $this->filamentRows();
         $this->tools();
         $this->supplies();
+        $this->orders();
         $this->projects();
     }
 
@@ -245,6 +248,26 @@ class SampleDataSeeder extends Seeder
         foreach (['M2 x 12 hex socket head screw' => 100, 'Resistor 220 ohm' => 50, 'ESP32 development board' => 3] as $name => $minimum) {
             Supply::query()->where('name', $name)->update(['minimum_stock' => $minimum]);
         }
+    }
+
+    /** One that is late, one that arrived in part, and one that is done. */
+    private function orders(): void
+    {
+        $supply = fn (string $name) => Supply::query()->where('name', $name)->sole()->id;
+
+        $late = Order::factory()->create(['store' => 'Sample Online', 'order_number' => 'SAMPLE-2001', 'ordered_on' => today()->subDays(12), 'expected_on' => today()->subDays(3), 'tracking' => 'https://example.com/track/2001', 'shipping' => 4.99, 'tax' => 2.10]);
+        OrderItem::factory()->for($late)->create(['supply_id' => $supply('M2 x 12 hex socket head screw'), 'packages' => 3, 'package_size' => 100, 'package_cost' => 4.10]);
+        OrderItem::factory()->for($late)->forTool(Tool::factory()->create(['name' => 'Desoldering pump']))->create(['packages' => 1, 'package_cost' => 12.00]);
+
+        $partly = Order::factory()->create(['store' => 'Sample Printing', 'order_number' => 'SAMPLE-2002', 'ordered_on' => today()->subDays(5), 'expected_on' => today()->addDays(4), 'tracking' => 'SAMPLE123456789', 'shipping' => 6.00]);
+        $filament = OrderItem::factory()->for($partly)->create(['supply_id' => $supply('PLA filament, black'), 'packages' => 3, 'package_size' => 1000, 'package_cost' => 18.50]);
+        OrderItem::factory()->for($partly)->create(['supply_id' => $supply('Standard resin, gray'), 'packages' => 2, 'package_size' => 1000, 'package_cost' => 29.00]);
+        $partly->receive([['order_item_id' => $filament->id, 'packages' => 1, 'location_id' => $this->places(['Filament Row 2 > Section 1'])->sole()->id]]);
+
+        $done = Order::factory()->create(['store' => 'Sample Electronics', 'order_number' => 'SAMPLE-2003', 'ordered_on' => today()->subDays(14), 'expected_on' => today()->subDays(9), 'shipping' => 3.50, 'tax' => 1.80]);
+        $boards = OrderItem::factory()->for($done)->create(['supply_id' => $supply('ESP32 development board'), 'packages' => 4, 'package_cost' => 6.25]);
+        $done->receive([['order_item_id' => $boards->id, 'packages' => 3, 'location_id' => $this->places(['Drawer wall > ESP32'])->sole()->id]]);
+        $boards->refresh()->cancel(1, 'Arrived broken');
     }
 
     private function projects(): void
