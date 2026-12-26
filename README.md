@@ -84,6 +84,9 @@ where it is. **Add spools** records a purchase, and makes a spool for each one t
   added as found, at no cost.
 - **Move** changes the location of a spool, and **Mark as empty** saves what was still recorded as Shrink.
 
+What goes off a spool costs as much per gram as the most expensive spool of the same filament that has some
+left, whichever spool was used.
+
 What empty spools weigh is under **Settings > Filament brands**. A brand can have several, such as plastic and
 cardboard. In the code, a filament is a `Supply` with a brand, a material and a color, so it has purchases and
 a minimum stock like any other. Its stock only changes with the methods in `app/Models/Concerns/HasSpools.php`.

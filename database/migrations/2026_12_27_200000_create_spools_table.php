@@ -58,12 +58,17 @@ return new class extends Migration
         Schema::table('stock_changes', function (Blueprint $table) {
             // Filled in for filament only.
             $table->foreignId('spool_id')->nullable()->constrained()->cascadeOnDelete();
+            // The purchase whose cost counts, when that isn't the one it came from.
+            $table->foreignId('cost_purchase_id')->nullable()->constrained('purchases')->nullOnDelete();
         });
     }
 
     public function down(): void
     {
-        Schema::table('stock_changes', fn (Blueprint $table) => $table->dropConstrainedForeignId('spool_id'));
+        Schema::table('stock_changes', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('cost_purchase_id');
+            $table->dropConstrainedForeignId('spool_id');
+        });
         Schema::dropIfExists('spools');
         Schema::table('supplies', function (Blueprint $table) {
             $table->dropConstrainedForeignId('filament_brand_id');

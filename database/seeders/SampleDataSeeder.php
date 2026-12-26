@@ -266,7 +266,7 @@ class SampleDataSeeder extends Seeder
             ['Sample Filament', 'PLA', 'Black', '#262626', 1000, [[1, 19.99, 'Sample Printing', 200, 'Filament Row 1 > Section 1'], [2, 17.99, 'Sample Printing', 20, 'Filament Row 1 > Section 1']]],
             ['Sample Filament', 'PLA', 'White', '#ffffff', null, [[1, 17.99, 'Sample Printing', 20, 'Filament Row 1 > Section 2']]],
             ['Sample Filament', 'PETG', 'Orange', '#f97316', 500, [[1, 21.99, 'Sample Printing', 90, 'Filament Row 1 > Section 3']]],
-            ['Example Plastics', 'PLA', 'Blue', '#2563eb', null, [[1, 24.50, 'Sample Online', 40, 'Filament Row 2 > Section 1']]],
+            ['Example Plastics', 'PLA', 'Blue', '#2563eb', null, [[1, 24.50, 'Sample Online', 40, 'Filament Row 2 > Section 1'], [1, 29.00, 'Sample Printing', 20, 'Filament Row 2 > Section 1']]],
             ['Example Plastics', 'TPU', 'Red', '#dc2626', null, [[1, null, null, null, null]]],
         ];
 

@@ -30,7 +30,7 @@ class StockHistoryRelationManager extends RelationManager
     {
         return $table
             ->modelLabel('change')
-            ->modifyQueryUsing(fn ($query) => $query->with(['location.parent.parent', 'purchase.supply.purchases', 'user', 'spool']))
+            ->modifyQueryUsing(fn ($query) => $query->with(['location.parent.parent', 'purchase.supply.purchases', 'costPurchase.supply.purchases', 'user', 'spool']))
             ->defaultSort(fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'))
             ->columns([
                 TextColumn::make('created_at')

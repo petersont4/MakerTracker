@@ -10,6 +10,7 @@ use App\Models\FilamentMaterial;
 use App\Models\Purchase;
 use App\Models\Spool;
 use App\Models\StockChange;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
@@ -126,19 +127,34 @@ trait HasSpools
         return $difference;
     }
 
-    /** What was bought goes first, and what was found after that. */
+    /**
+     * What was bought goes first, and what was found after that. All of it costs as much as the
+     * most expensive spool of this filament that has some left, whichever spool it came from.
+     */
     private function takeOffSpool(Spool $spool, float $grams, StockChangeType $type, ?string $reason, string $batch): void
     {
+        $costPurchase = $this->mostExpensivePurchaseLeft();
         $bought = min($grams, $this->leftOfPurchase($spool));
         $found = round($grams - $bought, 3);
 
         if ($bought > 0) {
-            $this->record($type, -$bought, $spool->location_id, $reason, $batch, $spool->purchase_id, $spool);
+            $this->record($type, -$bought, $spool->location_id, $reason, $batch, $spool->purchase_id, $spool, $costPurchase);
         }
 
         if ($found > 0) {
-            $this->record($type, -$found, $spool->location_id, $reason, $batch, spool: $spool);
+            $this->record($type, -$found, $spool->location_id, $reason, $batch, spool: $spool, costPurchase: $costPurchase);
         }
+    }
+
+    private function mostExpensivePurchaseLeft(): ?Purchase
+    {
+        return $this->purchases()
+            ->whereHas('spools', fn (Builder $query) => $query->notEmpty())
+            ->with('supply.purchases')
+            ->orderBy('id')
+            ->get()
+            ->sortByDesc(fn (Purchase $purchase) => $purchase->unitCostWhenUsed())
+            ->first();
     }
 
     /** How much is left on a spool of what was bought, without what was found. */

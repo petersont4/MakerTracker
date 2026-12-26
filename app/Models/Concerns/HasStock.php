@@ -308,7 +308,7 @@ trait HasStock
         $this->record(StockChangeType::Move, $quantity, $toLocationId, $reason, $batch, spool: $spool);
     }
 
-    private function record(StockChangeType $type, float $quantity, ?int $locationId, ?string $reason, ?string $batch, ?int $purchaseId = null, ?Spool $spool = null): void
+    private function record(StockChangeType $type, float $quantity, ?int $locationId, ?string $reason, ?string $batch, ?int $purchaseId = null, ?Spool $spool = null, ?Purchase $costPurchase = null): void
     {
         $this->stockChanges()->create([
             'type' => $type,
@@ -316,6 +316,7 @@ trait HasStock
             'location_id' => $locationId,
             'purchase_id' => $purchaseId,
             'spool_id' => $spool?->id,
+            'cost_purchase_id' => $costPurchase?->id,
             'reason' => $reason,
             'batch' => $batch,
             'user_id' => auth()->id(),

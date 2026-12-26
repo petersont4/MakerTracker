@@ -33,7 +33,7 @@ class SampleDataTest extends TestCase
             $this->assertSame(4, User::count());
             $this->assertSame(5, Tool::count());
             $this->assertSame(12, Supply::count());
-            $this->assertSame([7, 6], [Spool::count(), Spool::query()->notEmpty()->count()]);
+            $this->assertSame([8, 7], [Spool::count(), Spool::query()->notEmpty()->count()]);
             $this->assertSame(['M2 x 12 hex socket head screw', 'Sample Filament PETG Orange'], Supply::query()->low()->orderBy('name')->pluck('name')->all());
             $this->assertNoDrawersOverlap();
         }

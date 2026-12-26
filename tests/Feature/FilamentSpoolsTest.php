@@ -141,6 +141,38 @@ class FilamentSpoolsTest extends TestCase
         $this->assertEqualsWithDelta(2.41, $change->cost(), 0.0001);
     }
 
+    public function test_filament_costs_as_much_as_the_most_expensive_spool_with_some_left(): void
+    {
+        $supply = $this->filament();
+        $spools = collect([20, null, 30, 50])->map(function (?int $cost) use ($supply) {
+            $purchase = $this->buy($supply, 1, $this->rack);
+            $purchase->update(['package_cost' => $cost]);
+
+            return $purchase->spools()->sole();
+        });
+        [$cheap, $unknown, $middle, $expensive] = $spools->all();
+        $lastCost = fn () => $supply->stockChanges()->latest('id')->first()->cost();
+
+        $supply->useFromSpool($cheap, 100);
+        $this->assertEqualsWithDelta(5, $lastCost(), 0.0001);
+        $this->assertSpool(900, $this->rack, $cheap);
+        $this->assertSpool(1000, $this->rack, $expensive);
+
+        // The last of the most expensive one still has its own cost, and doesn't count after that.
+        $supply->finishSpool($expensive);
+        $this->assertEqualsWithDelta(50, $lastCost(), 0.0001);
+
+        // One without a cost counts as the highest known cost, as with other supplies.
+        $supply->useFromSpool($cheap, 100);
+        $this->assertEqualsWithDelta(5, $lastCost(), 0.0001);
+        $supply->finishSpool($unknown);
+        $supply->useFromSpool($cheap, 100);
+        $this->assertEqualsWithDelta(3, $lastCost(), 0.0001);
+        $supply->finishSpool($middle);
+        $supply->useFromSpool($cheap, 100);
+        $this->assertEqualsWithDelta(2, $lastCost(), 0.0001);
+    }
+
     public function test_weighing_is_offered_when_a_print_needs_more_than_is_left(): void
     {
         $spool = $this->spool();
