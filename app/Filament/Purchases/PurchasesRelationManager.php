@@ -3,11 +3,15 @@
 namespace App\Filament\Purchases;
 
 use App\Enums\Unit;
+use App\Filament\Locations\LocationField;
+use App\Filament\Stock\StockActions;
 use App\Models\Purchase;
+use App\Models\Supply;
 use App\Support\Money;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -24,11 +28,21 @@ class PurchasesRelationManager extends RelationManager
     {
         return $schema
             ->columns(2)
-            ->components(PurchaseFields::make(
-                fn () => $this->unit(),
-                fn () => $this->package(),
-                fn () => $this->getOwnerRecord()->purchases()->latest('id')->value('package_size'),
-            ));
+            ->components([
+                ...PurchaseFields::make(
+                    fn () => $this->unit(),
+                    fn () => $this->package(),
+                    fn () => $this->getOwnerRecord()->purchases()->latest('id')->value('package_size'),
+                ),
+                Select::make('location_id')
+                    ->label('Location')
+                    ->placeholder('None')
+                    ->options(fn () => LocationField::options())
+                    ->default(fn () => $this->getOwnerRecord()->onlyLocationId())
+                    ->searchable()
+                    // After that, stock is moved on the Stock tab.
+                    ->visible(fn (string $operation) => $operation === 'create' && $this->getOwnerRecord() instanceof Supply),
+            ]);
     }
 
     public function table(Table $table): Table
@@ -67,12 +81,24 @@ class PurchasesRelationManager extends RelationManager
                     ->visible(fn () => $this->package() !== null),
             ])
             ->headerActions([
-                CreateAction::make()->label('Add purchase')->modalHeading('Add purchase'),
+                CreateAction::make()
+                    ->label('Add purchase')
+                    ->modalHeading('Add purchase')
+                    ->after(function (Purchase $record, array $data) {
+                        $record->supply?->placePurchase($record, $data['location_id'] ?? null);
+                        $this->dispatch(StockActions::CHANGED);
+                    }),
             ])
             ->recordActions([
                 // Only the icons, so that the columns fit.
-                EditAction::make()->iconButton(),
-                DeleteAction::make()->iconButton(),
+                EditAction::make()
+                    ->iconButton()
+                    ->using(fn (EditAction $action, Purchase $record, array $data) => StockActions::attempt($action, fn () => $record->update($data)))
+                    ->after(fn () => $this->dispatch(StockActions::CHANGED)),
+                DeleteAction::make()
+                    ->iconButton()
+                    ->using(fn (DeleteAction $action, Purchase $record) => StockActions::attempt($action, fn () => $record->delete()))
+                    ->after(fn () => $this->dispatch(StockActions::CHANGED)),
             ])
             ->emptyStateHeading('No purchases yet');
     }

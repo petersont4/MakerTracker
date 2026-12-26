@@ -3,6 +3,7 @@
 namespace App\Filament\Purchases;
 
 use App\Enums\Unit;
+use App\Filament\NumberField;
 use App\Filament\ReusableTextSelect;
 use App\Models\Purchase;
 use Closure;
@@ -26,12 +27,12 @@ class PurchaseFields
     public static function make(Closure $unit, Closure $package, ?Closure $usualSize = null): array
     {
         return [
-            self::number('packages', decimals: fn () => $package() === null && ! $unit()->isWhole() ? 3 : 0)
+            NumberField::make('packages', decimals: fn () => $package() === null && ! $unit()->isWhole() ? 3 : 0)
                 ->label(fn () => $package() === null ? 'Quantity' : 'Quantity ('.Str::plural($package()).')')
                 ->suffix(fn () => $package() === null ? $unit()->symbol() : null)
                 ->rule('gt:0')
                 ->required(),
-            self::number('package_cost', decimals: fn () => 4)
+            NumberField::make('package_cost', decimals: fn () => 4)
                 ->label(fn () => match (true) {
                     $package() !== null => 'Cost per '.$package(),
                     $unit()->isWhole() => 'Cost each',
@@ -40,7 +41,7 @@ class PurchaseFields
                 ->helperText('Leave blank if you don\'t know.')
                 ->prefix('$')
                 ->minValue(0),
-            self::number('package_size', decimals: fn () => $unit()->isWhole() ? 0 : 3)
+            NumberField::make('package_size', decimals: fn () => $unit()->isWhole() ? 0 : 3)
                 ->label(fn () => $unit()->measure().' per '.($package() ?? 'package'))
                 ->suffix(fn () => $unit()->symbol())
                 ->default($usualSize)
@@ -59,20 +60,5 @@ class PurchaseFields
                 ->trim()
                 ->maxLength(255),
         ];
-    }
-
-    /** @param  Closure(): int  $decimals  How many are allowed. */
-    private static function number(string $name, Closure $decimals): TextInput
-    {
-        return TextInput::make($name)
-            ->numeric()
-            ->step('any')
-            ->rule(fn () => $decimals() === 0 ? 'integer' : 'decimal:0,'.$decimals())
-            ->maxValue(9_999_999)
-            ->validationMessages([
-                'integer' => 'This has to be a whole number.',
-                'decimal' => fn () => 'Use at most '.$decimals().' decimals.',
-                'gt' => 'This has to be more than 0.',
-            ]);
     }
 }

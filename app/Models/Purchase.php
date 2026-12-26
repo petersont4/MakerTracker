@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\StockChangeType;
 use Database\Factories\PurchaseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One time that a tool or a supply was bought: how many packages, how much is in each
@@ -14,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * The cost, store, order number and date are null when they aren't known.
  *
  * The database fills in quantity (everything in all packages) and total_cost.
+ *
+ * A purchase of a supply goes into stock by itself, and changing or deleting it changes the stock.
  */
 #[Fillable(['packages', 'package_size', 'package_cost', 'store', 'order_number', 'purchased_on'])]
 class Purchase extends Model
@@ -41,6 +45,33 @@ class Purchase extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::created(fn (self $purchase) => $purchase->supply?->addPurchaseToStock($purchase));
+
+        // Before saving, because these refuse to take away what was used already.
+        static::updating(fn (self $purchase) => $purchase->isDirty(['packages', 'package_size'])
+            ? $purchase->supply?->correctPurchase($purchase, $purchase->totalQuantity())
+            : null);
+        static::deleting(fn (self $purchase) => $purchase->supply?->correctPurchase($purchase, 0));
+    }
+
+    /** The same as the quantity from the database, which isn't there yet while saving. */
+    public function totalQuantity(): float
+    {
+        return round($this->packages * $this->package_size, 3);
+    }
+
+    /**
+     * The stock change that put it in stock. Others can take some of it out.
+     *
+     * @return HasOne<StockChange, $this>
+     */
+    public function stockEntry(): HasOne
+    {
+        return $this->hasOne(StockChange::class)->where('type', StockChangeType::Purchase);
+    }
+
     /** @return BelongsTo<Tool, $this> */
     public function tool(): BelongsTo
     {
@@ -57,5 +88,14 @@ class Purchase extends Model
     public function unitCost(): ?float
     {
         return $this->package_cost === null ? null : $this->package_cost / $this->package_size;
+    }
+
+    /**
+     * What one costs when it goes out of stock. When that isn't known, it is the highest cost the supply
+     * was ever bought at. Null when none of its purchases have a cost.
+     */
+    public function unitCostWhenUsed(): ?float
+    {
+        return $this->unitCost() ?? $this->supply->purchases->map->unitCost()->max();
     }
 }

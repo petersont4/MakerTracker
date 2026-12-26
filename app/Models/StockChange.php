@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\StockChangeType;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Some of a supply that went into a location, or out of it when the quantity is below 0.
+ * HasStock makes these, so that they always add up. Don't create them in another way.
+ */
+#[Fillable(['location_id', 'purchase_id', 'type', 'quantity', 'reason', 'batch', 'user_id'])]
+class StockChange extends Model
+{
+    /** The reason of what a count changed when no other was given, and of a move that made up for a changed purchase. */
+    public const COUNTED = 'Count';
+
+    public const PURCHASE_CHANGED = 'Purchase changed';
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'type' => StockChangeType::class,
+            'quantity' => 'float',
+        ];
+    }
+
+    /** @return BelongsTo<Supply, $this> */
+    public function supply(): BelongsTo
+    {
+        return $this->belongsTo(Supply::class);
+    }
+
+    /** @return BelongsTo<Location, $this> */
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(Location::class);
+    }
+
+    /** @return BelongsTo<Purchase, $this> */
+    public function purchase(): BelongsTo
+    {
+        return $this->belongsTo(Purchase::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** What went in or out has cost. Null for a move, and when the supply has no known cost at all. */
+    public function cost(): ?float
+    {
+        if (! $this->canHaveCost()) {
+            return null;
+        }
+
+        // Without a purchase it was found, which is free.
+        $unitCost = $this->purchase_id === null ? 0.0 : $this->purchase->unitCostWhenUsed();
+
+        return $unitCost === null ? null : abs($this->quantity) * $unitCost;
+    }
+
+    public function canHaveCost(): bool
+    {
+        return $this->type !== StockChangeType::Move;
+    }
+
+    /** A purchase is changed or deleted in the list of purchases instead. */
+    public function canBeUndone(): bool
+    {
+        return $this->type !== StockChangeType::Purchase;
+    }
+}

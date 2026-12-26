@@ -4,7 +4,11 @@ namespace App\Filament\Resources\Supplies\Tables;
 
 use App\Filament\Locations\LocationColumn;
 use App\Filament\Purchases\PurchaseColumns;
+use App\Filament\Stock\StockActions;
+use App\Models\Supply;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\RecordActionsPosition;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,7 +19,7 @@ class SuppliesTable
     {
         // No Edit button: a row opens the edit page.
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('locations.parent.parent'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['locations.parent.parent', 'stockPerLocation'])->withSum('stockChanges', 'quantity'))
             ->defaultSort('name')
             ->searchable(['purchases.order_number'])
             ->searchPlaceholder('Name, location, store or order number')
@@ -29,13 +33,26 @@ class SuppliesTable
                     ->searchable()
                     ->sortable()
                     ->visibleFrom('md'),
+                TextColumn::make('stock_changes_sum_quantity')
+                    ->label('In stock')
+                    ->state(fn (Supply $record) => $record->unit->format($record->totalStock()))
+                    ->description(fn (Supply $record) => $record->isLow() ? "Low, minimum {$record->unit->format($record->minimum_stock)}" : null)
+                    ->color(fn (Supply $record) => $record->isLow() ? 'danger' : null)
+                    ->sortable(),
                 LocationColumn::make(),
-                PurchaseColumns::quantity(),
+                PurchaseColumns::quantity()->toggleable(isToggledHiddenByDefault: true),
                 PurchaseColumns::stores(),
                 PurchaseColumns::lastDate(),
                 PurchaseColumns::cost(),
             ])
+            // In front, because the columns can be wider than the screen.
+            ->recordActions([
+                StockActions::count()->iconButton()->tooltip('Count'),
+            ], position: RecordActionsPosition::BeforeColumns)
             ->filters([
+                Filter::make('low')
+                    ->label('Low stock')
+                    ->query(fn (Builder $query) => $query->low()),
                 SelectFilter::make('category')
                     ->relationship('category', 'name')
                     ->searchable()
