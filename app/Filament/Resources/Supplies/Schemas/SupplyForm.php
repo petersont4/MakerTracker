@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Filament\Resources\Supplies\Schemas;
+
+use App\Enums\Unit;
+use App\Filament\Purchases\FirstPurchaseSection;
+use App\Filament\Resources\SupplyCategories\SupplyCategoryResource;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+
+class SupplyForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make()
+                    ->columns(2)
+                    ->columnSpanFull()
+                    ->schema([
+                        TextInput::make('name')
+                            ->required()
+                            ->trim()
+                            ->maxLength(255)
+                            ->unique(ignoreRecord: true)
+                            ->validationMessages(['unique' => 'There is already a supply with this name. Add a purchase to that one instead.'])
+                            ->columnSpanFull(),
+                        Select::make('supply_category_id')
+                            ->label('Category')
+                            ->relationship('category', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->createOptionForm([SupplyCategoryResource::nameField()])
+                            ->createOptionModalHeading('New category')
+                            ->createOptionAction(fn (Action $action) => $action->label('New category')),
+                        Select::make('unit')
+                            ->label('Counted in')
+                            ->options(Unit::class)
+                            ->default(Unit::Pieces)
+                            ->selectablePlaceholder(false)
+                            ->required()
+                            ->live()
+                            ->helperText(fn (string $operation) => $operation === 'edit'
+                                ? 'Changing this keeps the numbers in its purchases as they are.'
+                                : null),
+                        Textarea::make('notes')
+                            ->autosize()
+                            ->maxLength(5000)
+                            ->columnSpanFull(),
+                    ]),
+                FirstPurchaseSection::make(fn (Get $get) => self::unit($get('unit'))),
+            ]);
+    }
+
+    /** The form holds the unit as text or as a Unit, depending on where it came from. */
+    private static function unit(mixed $state): Unit
+    {
+        return $state instanceof Unit ? $state : Unit::tryFrom((string) $state) ?? Unit::Pieces;
+    }
+}
