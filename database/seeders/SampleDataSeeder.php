@@ -3,10 +3,13 @@
 namespace Database\Seeders;
 
 use App\Enums\Unit;
+use App\Models\Customer;
 use App\Models\Location;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PackageType;
+use App\Models\Project;
+use App\Models\ProjectStatus;
 use App\Models\Purchase;
 use App\Models\Supply;
 use App\Models\SupplyCategory;
@@ -39,6 +42,7 @@ class SampleDataSeeder extends Seeder
         $this->tools();
         $this->supplies();
         $this->orders();
+        $this->projects();
     }
 
     /** Nobody can log in with these: their passwords are random. */
@@ -264,6 +268,29 @@ class SampleDataSeeder extends Seeder
         $boards = OrderItem::factory()->for($done)->create(['supply_id' => $supply('ESP32 development board'), 'packages' => 4, 'package_cost' => 6.25]);
         $done->receive([['order_item_id' => $boards->id, 'packages' => 3, 'location_id' => $this->places(['Drawer wall > ESP32'])->sole()->id]]);
         $boards->refresh()->cancel(1, 'Arrived broken');
+    }
+
+    private function projects(): void
+    {
+        // The projects of each customer, with their status. The ones without a customer are for the makerspace itself.
+        $samples = [
+            'Riley Sample' => ['Desk lamp with dimmer' => 'In progress', 'Replacement drawer handles' => 'Complete'],
+            'Morgan Sample' => ['Plant watering controller' => 'Planned'],
+            'Sample Coffee Shop' => ['Counter sign with lights' => 'On hold'],
+            '' => ['Filament dry box' => 'In progress', 'Drawer labels' => 'Complete'],
+        ];
+
+        foreach ($samples as $name => $projects) {
+            $customer = $name === '' ? null : Customer::factory()->create(['name' => $name]);
+
+            foreach ($projects as $project => $status) {
+                Project::factory()->for(ProjectStatus::query()->where('name', $status)->sole(), 'status')->create([
+                    'name' => $project,
+                    'customer_id' => $customer?->id,
+                    'notes' => $project === 'Counter sign with lights' ? 'Waiting for the logo.' : null,
+                ]);
+            }
+        }
     }
 
     /**

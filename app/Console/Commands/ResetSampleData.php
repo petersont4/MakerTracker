@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Location;
+use App\Models\Project;
 use App\Support\Environment;
 use Database\Seeders\SampleDataSeeder;
 use Illuminate\Console\Attributes\Description;
@@ -43,8 +44,9 @@ class ResetSampleData extends Command
             return self::FAILURE;
         }
 
-        // The places these were photos of are gone.
+        // The places and projects these were photos of are gone.
         Storage::disk(Location::PHOTO_DISK)->deleteDirectory(Location::PHOTO_FOLDER);
+        Storage::disk(Project::PHOTO_DISK)->deleteDirectory(Project::PHOTO_FOLDER);
 
         $this->restoreAccounts($accounts);
 
