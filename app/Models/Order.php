@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -122,10 +123,13 @@ class Order extends Model
      * Turns items into purchases, and puts supplies in stock. An item can be in several rows, one for each location.
      *
      * @param  iterable<array{order_item_id: int, packages: float, location_id: ?int}>  $rows
+     * @return Collection<int, Purchase>
      */
-    public function receive(iterable $rows): void
+    public function receive(iterable $rows): Collection
     {
-        $this->changeItems(function () use ($rows) {
+        $received = new Collection;
+
+        $this->changeItems(function () use ($rows, $received) {
             foreach ($rows as $row) {
                 $item = $this->items->findOrFail($row['order_item_id']);
                 $item->refuseMoreThanOnOrder($row['packages']);
@@ -138,6 +142,7 @@ class Order extends Model
                     ...$this->purchaseDetails($item),
                 ]);
                 $item->purchases->push($purchase);
+                $received->push($purchase);
 
                 if ($item->item() instanceof Supply) {
                     $item->item()->placePurchase($purchase, $row['location_id']);
@@ -146,6 +151,8 @@ class Order extends Model
                 }
             }
         });
+
+        return $received;
     }
 
     /** Cancels everything that didn't arrive yet. */

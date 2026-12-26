@@ -6,9 +6,7 @@ use App\Enums\Unit;
 use App\Filament\Locations\LocationField;
 use App\Filament\Purchases\PurchaseFields;
 use App\Filament\Resources\Spools\SpoolResource;
-use App\Filament\Resources\SupplyCategories\SupplyCategoryResource;
 use App\Filament\Spools\FilamentFields;
-use App\Models\Purchase;
 use App\Models\Spool;
 use App\Models\Supply;
 use Filament\Actions\Action;
@@ -46,20 +44,7 @@ class AddSpools extends CreateRecord
                         ->createOptionForm(fn (Schema $schema) => $schema
                             ->model(Supply::class)
                             ->columns(2)
-                            ->components([
-                                ...FilamentFields::make(),
-                                Select::make('supply_category_id')
-                                    ->label('Category')
-                                    ->relationship('category', 'name')
-                                    // Most likely the same one as the last filament.
-                                    ->default(fn () => Supply::query()->whereNotNull('filament_material_id')->latest('id')->value('supply_category_id'))
-                                    ->searchable()
-                                    ->preload()
-                                    ->createOptionForm([SupplyCategoryResource::nameField()])
-                                    ->createOptionModalHeading('New category')
-                                    ->createOptionAction(fn (Action $action) => $action->label('New category'))
-                                    ->columnSpanFull(),
-                            ]))
+                            ->components(FilamentFields::forNew()))
                         ->createOptionUsing(fn (array $data) => Supply::query()->create($data)->id)
                         ->createOptionModalHeading('New filament')
                         ->createOptionAction(fn (Action $action) => $action->label('New filament'))
@@ -67,7 +52,7 @@ class AddSpools extends CreateRecord
                     ...PurchaseFields::make(
                         fn () => Unit::Grams,
                         fn () => 'spool',
-                        fn () => Purchase::query()->whereHas('spools')->latest('id')->value('package_size') ?? 1000,
+                        FilamentFields::usualWeight(...),
                     ),
                     Select::make('location_id')
                         ->label('Location')

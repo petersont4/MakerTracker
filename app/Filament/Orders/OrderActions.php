@@ -9,6 +9,8 @@ use App\Filament\ReusableTextSelect;
 use App\Models\Location;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Purchase;
+use App\Models\Spool;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
@@ -41,14 +43,21 @@ class OrderActions
             ->visible(fn (Order|OrderItem $record) => self::itemsOnOrder($record)->isNotEmpty())
             ->schema(fn (Order|OrderItem $record) => [self::rows(self::itemsOnOrder($record))])
             ->action(function (Action $action, Component $livewire, Order|OrderItem $record, array $data) {
-                self::attempt($action, fn () => self::order($record)->receive(array_map(fn (array $row) => [
+                $received = self::attempt($action, fn () => self::order($record)->receive(array_map(fn (array $row) => [
                     'order_item_id' => (int) $row['order_item_id'],
                     'packages' => (float) $row['packages'],
                     'location_id' => $row['location_id'] === null ? null : (int) $row['location_id'],
                 ], $data['rows'])));
 
                 $order = self::order($record)->fresh();
-                self::done($livewire, 'Received', $order->isOpen() ? 'The rest is still on order.' : 'Nothing is on order anymore.');
+                // Spools have a number, to write on them.
+                $spools = $received->flatMap(fn (Purchase $purchase) => $purchase->spools()->orderBy('id')->get())
+                    ->map(fn (Spool $spool) => $spool->number());
+
+                self::done($livewire, 'Received', implode(' ', array_filter([
+                    $spools->isEmpty() ? null : Str::plural('Spool', $spools->count()).' '.$spools->join(', ', ' and ').'.',
+                    $order->isOpen() ? 'The rest is still on order.' : 'Nothing is on order anymore.',
+                ])));
             });
     }
 
@@ -228,12 +237,15 @@ class OrderActions
     /**
      * Runs a change. When it is more than was ordered, it says so and keeps the window open.
      *
-     * @param  Closure(): void  $change
+     * @template T
+     *
+     * @param  Closure(): T  $change
+     * @return T
      */
-    private static function attempt(Action $action, Closure $change): void
+    private static function attempt(Action $action, Closure $change): mixed
     {
         try {
-            $change();
+            return $change();
         } catch (MoreThanOrdered $exception) {
             Notification::make()->danger()->title('Not saved')->body($exception->getMessage())->send();
 
