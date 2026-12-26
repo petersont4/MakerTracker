@@ -11,11 +11,13 @@ class LocationColumn
 {
     public static function make(): TextColumn
     {
-        return TextColumn::make('location.name')
-            ->label('Location')
-            ->state(fn (Tool|Supply $record) => $record->location?->label())
-            ->description(fn (Tool|Supply $record) => $record->location?->parent?->fullName())
-            ->extraCellAttributes(['style' => 'min-width: 11rem'])
+        return TextColumn::make('locations.name')
+            ->label('Locations')
+            ->state(fn (Tool|Supply $record) => $record->locations->map->fullName()->sort(SORT_NATURAL | SORT_FLAG_CASE)->values()->all())
+            ->listWithLineBreaks()
+            ->bulleted(fn (Tool|Supply $record) => $record->locations->count() > 1)
+            ->limitList(3)
+            ->extraCellAttributes(['style' => 'min-width: 13rem'])
             ->placeholder('None')
             ->wrap()
             ->searchable()

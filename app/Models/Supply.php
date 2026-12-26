@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Unit;
-use App\Models\Concerns\HasLocation;
+use App\Models\Concerns\HasLocations;
 use App\Models\Concerns\HasPurchases;
 use Database\Factories\SupplyFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,11 +12,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Something that gets used up, such as screws or wire. */
-#[Fillable(['name', 'supply_category_id', 'unit', 'package_type_id', 'location_id', 'notes'])]
+#[Fillable(['name', 'supply_category_id', 'unit', 'package_type_id', 'notes'])]
 class Supply extends Model
 {
     /** @use HasFactory<SupplyFactory> */
-    use HasFactory, HasLocation, HasPurchases;
+    use HasFactory, HasLocations, HasPurchases;
 
     /** @var array<string, mixed> */
     protected $attributes = [

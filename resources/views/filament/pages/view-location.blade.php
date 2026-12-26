@@ -57,5 +57,5 @@
         </x-filament::section>
     @endif
 
-    <x-location-on-map :location="$location" />
+    <x-locations-on-map :locations="collect([$location])" />
 </x-filament-panels::page>

@@ -47,12 +47,12 @@ docker compose exec app tar -C storage/app -cz private > photos.tar.gz
 
 ## Locations
 
-Every tool and supply can have a location, and locations are inside each other. They are all in the
+Every tool and supply can have one or more locations, and locations are inside each other. They are all in the
 database, so they are added and changed on the **Locations** page, without touching the code.
 
 | Location | Inside it | Position |
 | --- | --- | --- |
-| Wall board | Drawers, and hooks or holders | On the **Wall map** |
+| Wall board | Drawers, and hooks or holders | On the **Location map** |
 | Drawer | Compartments, if it is divided | Row and column of its top left corner on the board, and its size |
 | Shelving | Shelves, and bins on those | By name: Shelving 1 > Shelf 2 > Cables |
 | Filament row | Sections, the spaces between the brackets | By name: Filament Row 1 > Section 2 |
@@ -96,7 +96,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
 | `app/Filament/Purchases` | What the tool and supply pages share: the fields, list and columns for purchases |
 | `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |
-| `app/Filament/Locations` | What the tool and supply pages share: the Location field, with its map |
+| `app/Filament/Locations` | What the tool and supply pages share: the Locations field, with its map |
 | `app/Enums/Unit.php` | What supplies can be counted in |
 | `app/Enums/ColorScheme.php` | The colors to choose from. `resources/views/theme.blade.php` has the styles that go with them |
 | `app/Enums/LocationType.php` | The types of places, and which goes inside which |

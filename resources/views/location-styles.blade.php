@@ -1,4 +1,4 @@
-{{-- Styles for the location pages and the wall map. --}}
+{{-- Styles for the location pages and the location map. --}}
 <style>
     .app-map-scroll { position: relative; overflow-x: auto; padding: .5rem; }
 
@@ -94,5 +94,6 @@
     .dark .app-note { color: var(--gray-400); }
     .app-stack { display: grid; gap: 1.5rem; }
     .app-matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: .35rem 1rem; margin-top: 1rem; font-size: .875rem; }
-    .app-matches a { text-decoration: underline; }
+    .app-matches a, .app-links a { text-decoration: underline; }
+    .app-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
 </style>

@@ -11,6 +11,7 @@ use App\Models\SupplyCategory;
 use App\Models\Tool;
 use App\Models\User;
 use App\Support\Environment;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -142,17 +143,18 @@ class SampleDataSeeder extends Seeder
 
         // The printer and the vise are on the workbench, which isn't a place yet.
         $places = [
-            'Soldering iron' => 'Tool board > Soldering Iron',
-            'Digital calipers' => 'Tool board > Calipers',
-            'Flush cutters' => 'Tool board > Flush Cutters',
+            'Soldering iron' => ['Tool board > Soldering Iron'],
+            'Digital calipers' => ['Tool board > Calipers'],
+            'Flush cutters' => ['Tool board > Flush Cutters', 'Shelving 2 > Shelf 1 > Computer Tools'],
         ];
 
         foreach ($samples as $name => $purchases) {
             $tool = Tool::factory()->create([
                 'name' => $name,
-                'location_id' => $this->place($places[$name] ?? null),
                 'notes' => $name === 'Bench vise' ? 'Came with the workbench, so the purchase details are not known.' : null,
             ]);
+
+            $tool->locations()->attach($this->places($places[$name] ?? []));
 
             foreach ($purchases as $purchase) {
                 Purchase::factory()->forTool($tool)->create($this->purchase(...$purchase));
@@ -187,20 +189,22 @@ class SampleDataSeeder extends Seeder
         ];
 
         $places = [
-            'ESP32 development board' => 'Drawer wall > ESP32',
-            'Resistor 220 ohm' => 'Drawer wall > Resistors',
-            'Resistor 10k ohm' => 'Drawer wall > Resistors',
-            'Hookup wire 22 AWG, red' => 'Shelving 1 > Shelf 2 > Wire Spools',
-            'PLA filament, black' => 'Filament Row 1 > Section 2',
-            'M2 x 12 hex socket head screw' => 'Drawer wall > M2 > M2*12 Hex Socket Head',
-            'M2 nut' => 'Drawer wall > M2 > M2 Nut',
+            'ESP32 development board' => ['Drawer wall > ESP32', 'Drawer wall > Arduino Nano'],
+            'Resistor 220 ohm' => ['Drawer wall > Resistors'],
+            'Resistor 10k ohm' => ['Drawer wall > Resistors'],
+            'Hookup wire 22 AWG, red' => ['Shelving 1 > Shelf 2 > Wire Spools'],
+            'PLA filament, black' => ['Filament Row 1 > Section 2', 'Filament Row 2 > Section 1'],
+            'M2 x 12 hex socket head screw' => ['Drawer wall > M2 > M2*12 Hex Socket Head'],
+            'M2 nut' => ['Drawer wall > M2 > M2 Nut', 'Drawer wall > M5'],
         ];
 
         foreach ($samples as $category => $supplies) {
             $category = SupplyCategory::factory()->create(['name' => $category]);
 
             foreach ($supplies as $name => [$unit, $package, $purchases]) {
-                $supply = Supply::factory()->for($category, 'category')->create(['name' => $name, 'location_id' => $this->place($places[$name] ?? null), 'unit' => $unit, 'package_type_id' => PackageType::query()->where('name', $package)->value('id')]);
+                $supply = Supply::factory()->for($category, 'category')->create(['name' => $name, 'unit' => $unit, 'package_type_id' => PackageType::query()->where('name', $package)->value('id')]);
+
+                $supply->locations()->attach($this->places($places[$name] ?? []));
 
                 foreach ($purchases as $purchase) {
                     Purchase::factory()->for($supply)->create($this->purchase(...$purchase));
@@ -209,10 +213,14 @@ class SampleDataSeeder extends Seeder
         }
     }
 
-    /** The id of the place with this full name. */
-    private function place(?string $fullName): ?int
+    /**
+     * The places with these full names.
+     *
+     * @param  list<string>  $fullNames
+     */
+    private function places(array $fullNames): Collection
     {
-        return $fullName === null ? null : Location::all()->sole(fn (Location $location) => $location->fullName() === $fullName)->id;
+        return Location::all()->filter(fn (Location $location) => in_array($location->fullName(), $fullNames, true));
     }
 
     /** @return array<string, mixed> */

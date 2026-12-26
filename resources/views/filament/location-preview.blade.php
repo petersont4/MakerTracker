@@ -1,9 +1,11 @@
-{{-- Under the Location field. --}}
+{{-- Under the Locations field. --}}
 <div class="app-stack">
-    <p class="app-note">
-        <a href="{{ App\Filament\Resources\Locations\LocationResource::getUrl('view', ['record' => $location]) }}" style="text-decoration: underline">Open {{ $location->label() }}</a>
+    <p class="app-note app-links">
+        @foreach ($locations as $location)
+            <a href="{{ App\Filament\Resources\Locations\LocationResource::getUrl('view', ['record' => $location]) }}">Open {{ $location->label() }}</a>
+        @endforeach
     </p>
     <div class="app-map-preview">
-        <x-location-on-map :location="$location" />
+        <x-locations-on-map :locations="$locations" />
     </div>
 </div>

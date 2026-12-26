@@ -87,7 +87,7 @@ class ViewLocation extends ViewRecord
 
         return implode(' ', array_filter([
             $places === 0 ? null : ($places === 1 ? 'The location inside it is deleted too.' : "The {$places} locations inside it are deleted too."),
-            $items === 0 ? null : ($items === 1 ? '1 tool or supply stored there stays, without a location.' : "{$items} tools and supplies stored there stay, without a location."),
+            $items === 0 ? null : ($items === 1 ? '1 tool or supply is stored there. It isn\'t deleted.' : "{$items} tools and supplies are stored there. They aren't deleted."),
             'You can\'t undo this.',
         ]));
     }

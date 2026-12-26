@@ -14,7 +14,7 @@ class ToolsTable
     {
         // No Edit button: a row opens the edit page.
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('location.parent.parent'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('locations.parent.parent'))
             ->defaultSort('name')
             ->searchable(['purchases.order_number'])
             ->searchPlaceholder('Name, location, store or order number')

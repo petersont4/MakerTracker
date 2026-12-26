@@ -5,10 +5,12 @@ namespace App\Models;
 use App\Enums\LocationType;
 use Database\Factories\LocationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
@@ -78,16 +80,16 @@ class Location extends Model
         return $this->hasMany(self::class, 'parent_id');
     }
 
-    /** @return HasMany<Tool, $this> */
-    public function tools(): HasMany
+    /** @return BelongsToMany<Tool, $this> */
+    public function tools(): BelongsToMany
     {
-        return $this->hasMany(Tool::class);
+        return $this->belongsToMany(Tool::class);
     }
 
-    /** @return HasMany<Supply, $this> */
-    public function supplies(): HasMany
+    /** @return BelongsToMany<Supply, $this> */
+    public function supplies(): BelongsToMany
     {
-        return $this->hasMany(Supply::class);
+        return $this->belongsToMany(Supply::class);
     }
 
     /**
@@ -144,11 +146,24 @@ class Location extends Model
         return $this->fullName().($this->name !== null && $this->type->isOnGrid() ? " ({$this->position()})" : '');
     }
 
-    /** How many tools and supplies are kept in it, and in everything inside it. */
+    /** How many tools and supplies are stored in it, and in everything inside it. */
     public function countItems(): int
     {
-        return $this->tools()->count() + $this->supplies()->count()
-            + $this->children->sum(fn (self $child) => $child->countItems());
+        $ids = $this->idsWithInside();
+        $isHere = fn (Builder $query) => $query->whereKey($ids);
+
+        return Tool::query()->whereHas('locations', $isHere)->count()
+            + Supply::query()->whereHas('locations', $isHere)->count();
+    }
+
+    /**
+     * Its own id, and the ids of everything inside it.
+     *
+     * @return list<int>
+     */
+    private function idsWithInside(): array
+    {
+        return [$this->id, ...$this->children->flatMap(fn (self $child) => $child->idsWithInside())];
     }
 
     /** How many places are inside it, on every level. */

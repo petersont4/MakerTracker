@@ -18,9 +18,9 @@ use Livewire\Attributes\Url;
 use UnitEnum;
 
 /** Every board as it hangs on the wall. Searching highlights where the places, tools and supplies that match are. */
-class WallMap extends Page
+class LocationMap extends Page
 {
-    protected static ?string $title = 'Wall map';
+    protected static ?string $title = 'Location map';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMap;
 
@@ -28,7 +28,7 @@ class WallMap extends Page
 
     protected static string|UnitEnum|null $navigationGroup = 'Inventory';
 
-    protected string $view = 'filament.pages.wall-map';
+    protected string $view = 'filament.pages.location-map';
 
     #[Url]
     public string $find = '';
@@ -47,14 +47,14 @@ class WallMap extends Page
         return [
             'boards' => $boards,
             'matches' => $matches,
-            'highlighted' => $matches->pluck('spot')->filter()->unique()->values()->all(),
+            'highlighted' => $matches->pluck('spots')->flatten()->unique()->values()->all(),
         ];
     }
 
     /**
      * The places, tools and supplies with the searched text in their name.
      *
-     * @return Collection<int, array{name: string, url: string, details: ?string, spot: ?int}>
+     * @return Collection<int, array{name: string, url: string, details: ?string, spots: list<int>}>
      */
     private function matches(): Collection
     {
@@ -66,14 +66,14 @@ class WallMap extends Page
 
         $isMatch = fn (Location|Tool|Supply $record) => Str::contains($record->name ?? '', $find, ignoreCase: true);
 
-        $items = Tool::with('location.parent.parent')->get()
-            ->concat(Supply::with('location.parent.parent')->get())
+        $items = Tool::with('locations.parent.parent')->get()
+            ->concat(Supply::with('locations.parent.parent')->get())
             ->filter($isMatch)
             ->map(fn (Tool|Supply $item) => [
                 'name' => $item->name,
                 'url' => ($item instanceof Tool ? ToolResource::class : SupplyResource::class)::getUrl('edit', ['record' => $item]),
-                'details' => $item->location?->fullNameWithPosition() ?? 'None',
-                'spot' => $this->spotOnWall($item->location),
+                'details' => $item->locationNames()->implode(', ') ?: 'None',
+                'spots' => $item->locations->map($this->spotOnWall(...))->all(),
             ])
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE);
 
@@ -83,7 +83,7 @@ class WallMap extends Page
                 'name' => $location->fullName(),
                 'url' => LocationResource::getUrl('view', ['record' => $location]),
                 'details' => $location->position(),
-                'spot' => $this->spotOnWall($location),
+                'spots' => [$this->spotOnWall($location)],
             ])
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE);
 
@@ -91,8 +91,8 @@ class WallMap extends Page
     }
 
     /** A compartment isn't on the map itself, so that is the drawer it is in. */
-    private function spotOnWall(?Location $location): ?int
+    private function spotOnWall(Location $location): int
     {
-        return $location?->type === LocationType::Compartment ? $location->parent_id : $location?->id;
+        return $location->type === LocationType::Compartment ? $location->parent_id : $location->id;
     }
 }

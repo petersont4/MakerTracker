@@ -38,13 +38,13 @@ class SupplyResource extends Resource
 
     public static function getGlobalSearchEloquentQuery(): Builder
     {
-        return parent::getGlobalSearchEloquentQuery()->with('location.parent.parent');
+        return parent::getGlobalSearchEloquentQuery()->with('locations.parent.parent');
     }
 
     /** @param  Supply  $record */
     public static function getGlobalSearchResultDetails(Model $record): array
     {
-        return ['Location' => $record->location?->fullNameWithPosition() ?? 'None'];
+        return ['Locations' => $record->locationNames()->implode(', ') ?: 'None'];
     }
 
     public static function form(Schema $schema): Schema
