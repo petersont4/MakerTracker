@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Supplies\Pages;
 
+use App\Filament\Orders\OnOrder;
 use App\Filament\Resources\Supplies\SupplyResource;
 use App\Filament\Stock\StockActions;
 use App\Models\Supply;
@@ -18,6 +19,11 @@ class EditSupply extends EditRecord
     {
         $supply = $this->getRecord();
         $inStock = $supply->unit->format($supply->totalStock()).' in stock';
+        $onOrder = $supply->quantityOnOrder();
+
+        if ($onOrder > 0) {
+            $inStock .= ", {$supply->unit->format($onOrder)} on order";
+        }
 
         return $supply->isLow() ? "{$inStock}. Low, the minimum is {$supply->unit->format($supply->minimum_stock)}." : $inStock;
     }
@@ -37,7 +43,7 @@ class EditSupply extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make()
+            OnOrder::keepWhileOnOrder(DeleteAction::make())
                 ->modalDescription('This also deletes its purchases and stock. You can\'t undo this.'),
         ];
     }

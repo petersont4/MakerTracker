@@ -5,10 +5,13 @@ namespace App\Filament\Purchases;
 use App\Enums\Unit;
 use App\Filament\NumberField;
 use App\Filament\ReusableTextSelect;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Purchase;
 use Closure;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Field;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -27,10 +30,48 @@ class PurchaseFields
     public static function make(Closure $unit, Closure $package, ?Closure $usualSize = null): array
     {
         return [
+            ...self::quantityAndCost($unit, $package, $usualSize),
+            self::store(),
+            DatePicker::make('purchased_on')
+                ->label('Date')
+                ->default(fn () => today())
+                ->maxDate(fn () => today()),
+            TextInput::make('order_number')
+                ->trim()
+                ->maxLength(255),
+        ];
+    }
+
+    /** One of the stores that were used before, or a new one. */
+    public static function store(): Select
+    {
+        return ReusableTextSelect::make('store', fn () => Purchase::query()->whereNotNull('store')->distinct()->pluck('store')
+            ->merge(Order::query()->distinct()->pluck('store')), 'store')
+            ->label('Store');
+    }
+
+    /**
+     * How much of something, and what it costs. An order has these for each item.
+     *
+     * @param  Closure(): Unit  $unit
+     * @param  Closure(): ?string  $package
+     * @param  Closure(): ?float  $usualSize
+     * @return array<Field>
+     */
+    public static function quantityAndCost(Closure $unit, Closure $package, ?Closure $usualSize = null): array
+    {
+        return [
             NumberField::make('packages', decimals: fn () => $package() === null && ! $unit()->isWhole() ? 3 : 0)
                 ->label(fn () => $package() === null ? 'Quantity' : 'Quantity ('.Str::plural($package()).')')
                 ->suffix(fn () => $package() === null ? $unit()->symbol() : null)
                 ->rule('gt:0')
+                ->rule(fn (?Model $record) => function (string $attribute, mixed $value, Closure $fail) use ($record) {
+                    $handled = $record instanceof OrderItem ? round($record->receivedPackages() + $record->canceled_packages, 3) : 0;
+
+                    if ($value < $handled) {
+                        $fail("{$record->describe($handled)} was received or canceled already.");
+                    }
+                })
                 ->required(),
             NumberField::make('package_cost', decimals: fn () => 4)
                 ->label(fn () => match (true) {
@@ -45,20 +86,12 @@ class PurchaseFields
                 ->label(fn () => $unit()->measure().' per '.($package() ?? 'package'))
                 ->suffix(fn () => $unit()->symbol())
                 ->default($usualSize)
+                ->disabled(fn (?Model $record) => $record instanceof OrderItem && $record->isHandled())
                 ->rule('gt:0')
                 ->required()
                 // Also shown when an older purchase came in packages and the supply no longer does.
-                ->visible(fn (?Model $record) => $package() !== null || ($record instanceof Purchase && $record->package_size != 1))
+                ->visible(fn (?Model $record) => $package() !== null || (($record instanceof Purchase || $record instanceof OrderItem) && $record->package_size != 1))
                 ->columnSpanFull(),
-            ReusableTextSelect::make('store', fn () => Purchase::query()->whereNotNull('store')->distinct()->pluck('store'), 'store')
-                ->label('Store'),
-            DatePicker::make('purchased_on')
-                ->label('Date')
-                ->default(fn () => today())
-                ->maxDate(fn () => today()),
-            TextInput::make('order_number')
-                ->trim()
-                ->maxLength(255),
         ];
     }
 }

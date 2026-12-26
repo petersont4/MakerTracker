@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Supplies\Tables;
 
 use App\Filament\Locations\LocationColumn;
+use App\Filament\Orders\OnOrder;
 use App\Filament\Purchases\PurchaseColumns;
 use App\Filament\Stock\StockActions;
 use App\Models\Supply;
@@ -19,7 +20,7 @@ class SuppliesTable
     {
         // No Edit button: a row opens the edit page.
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['locations.parent.parent', 'stockPerLocation'])->withSum('stockChanges', 'quantity'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['locations.parent.parent', 'stockPerLocation', ...OnOrder::RELATIONS])->withSum('stockChanges', 'quantity'))
             ->defaultSort('name')
             ->searchable(['purchases.order_number'])
             ->searchPlaceholder('Name, location, store or order number')
@@ -39,6 +40,7 @@ class SuppliesTable
                     ->description(fn (Supply $record) => $record->isLow() ? "Low, minimum {$record->unit->format($record->minimum_stock)}" : null)
                     ->color(fn (Supply $record) => $record->isLow() ? 'danger' : null)
                     ->sortable(),
+                OnOrder::column(),
                 LocationColumn::make(),
                 PurchaseColumns::quantity()->toggleable(isToggledHiddenByDefault: true),
                 PurchaseColumns::stores(),
@@ -60,6 +62,7 @@ class SuppliesTable
                     ->searchable()
                     ->preload()
                     ->multiple(),
+                OnOrder::filter(),
                 PurchaseColumns::storeFilter(),
             ]);
     }

@@ -19,9 +19,11 @@ use InvalidArgumentException;
  *
  * The database fills in quantity (everything in all packages) and total_cost.
  *
+ * One that was received from an order gets its details from that order, so they are changed there.
+ *
  * A purchase of a supply goes into stock by itself, and changing or deleting it changes the stock.
  */
-#[Fillable(['packages', 'package_size', 'package_cost', 'store', 'order_number', 'purchased_on'])]
+#[Fillable(['order_item_id', 'packages', 'package_size', 'package_cost', 'store', 'order_number', 'purchased_on'])]
 class Purchase extends Model
 {
     /** @use HasFactory<PurchaseFactory> */
@@ -100,6 +102,12 @@ class Purchase extends Model
     public function supply(): BelongsTo
     {
         return $this->belongsTo(Supply::class);
+    }
+
+    /** @return BelongsTo<OrderItem, $this> */
+    public function orderItem(): BelongsTo
+    {
+        return $this->belongsTo(OrderItem::class);
     }
 
     /** What one piece, foot, gram and so on cost, not rounded. Null when the cost isn't known. */
