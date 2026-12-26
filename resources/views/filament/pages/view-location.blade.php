@@ -40,7 +40,7 @@
         </x-filament::section>
     @endif
 
-    @php($items = $location->tools->concat($location->supplies)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE))
+    @php($items = $location->tools->concat($location->supplies->load('stockPerLocation'))->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE))
     @if ($items->isNotEmpty())
         <x-filament::section>
             <x-slot name="heading">Tools and supplies</x-slot>
@@ -49,7 +49,7 @@
                     <a class="app-place" href="{{ $item instanceof Tool ? ToolResource::getUrl('edit', ['record' => $item]) : SupplyResource::getUrl('edit', ['record' => $item]) }}">
                         <div>
                             <strong>{{ $item->name }}</strong>
-                            <p class="app-note">{{ $item instanceof Tool ? 'Tool' : 'Supply' }}</p>
+                            <p class="app-note">{{ $item instanceof Tool ? 'Tool' : $item->unit->format($item->stockAt($location->id)) }}</p>
                         </div>
                     </a>
                 @endforeach

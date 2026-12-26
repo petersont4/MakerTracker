@@ -215,6 +215,36 @@ class SampleDataSeeder extends Seeder
                 }
             }
         }
+
+        $this->stock();
+    }
+
+    /** What was bought is in stock already. This divides it over the locations, and uses some of it up. */
+    private function stock(): void
+    {
+        $counts = [
+            'ESP32 development board' => ['Drawer wall > ESP32' => 5, 'Drawer wall > Arduino Nano' => 2],
+            'PLA filament, black' => ['Filament Row 1 > Section 2' => 1850],
+            'M2 nut' => ['Drawer wall > M2 > M2 Nut' => 150, 'Drawer wall > M5' => 100],
+        ];
+
+        foreach ($counts as $name => $places) {
+            $supply = Supply::query()->where('name', $name)->sole();
+
+            foreach ($places as $place => $quantity) {
+                $supply->countStock($quantity, $this->places([$place])->sole()->id);
+            }
+        }
+
+        // The rest of the ESP32 boards and filament doesn't have a location yet.
+        Supply::query()->where('name', 'ESP32 development board')->sole()->shrink(1, null, 'Broken');
+
+        $screws = Supply::query()->where('name', 'M2 x 12 hex socket head screw')->sole();
+        $screws->shrink(120, $screws->onlyLocationId(), 'Lost');
+
+        foreach (['M2 x 12 hex socket head screw' => 100, 'Resistor 220 ohm' => 50, 'ESP32 development board' => 3] as $name => $minimum) {
+            Supply::query()->where('name', $name)->update(['minimum_stock' => $minimum]);
+        }
     }
 
     private function projects(): void

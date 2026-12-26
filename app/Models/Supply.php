@@ -5,18 +5,19 @@ namespace App\Models;
 use App\Enums\Unit;
 use App\Models\Concerns\HasLocations;
 use App\Models\Concerns\HasPurchases;
+use App\Models\Concerns\HasStock;
 use Database\Factories\SupplyFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Something that gets used up, such as screws or wire. */
-#[Fillable(['name', 'supply_category_id', 'unit', 'package_type_id', 'notes'])]
+/** Something that gets used up, such as screws or wire. It is low when there is less than its minimum stock, if it has one. */
+#[Fillable(['name', 'supply_category_id', 'unit', 'package_type_id', 'minimum_stock', 'notes'])]
 class Supply extends Model
 {
     /** @use HasFactory<SupplyFactory> */
-    use HasFactory, HasLocations, HasPurchases;
+    use HasFactory, HasLocations, HasPurchases, HasStock;
 
     /** @var array<string, mixed> */
     protected $attributes = [
@@ -30,6 +31,7 @@ class Supply extends Model
     {
         return [
             'unit' => Unit::class,
+            'minimum_stock' => 'float',
         ];
     }
 

@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Filament\Stock;
+
+use App\Models\StockChange;
+use App\Models\Supply;
+use App\Support\Money;
+use Filament\Actions\Action;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+
+/**
+ * Everything that went into and out of stock, with a button to take back a mistake.
+ *
+ * @method Supply getOwnerRecord()
+ */
+class StockHistoryRelationManager extends RelationManager
+{
+    protected static string $relationship = 'stockChanges';
+
+    protected static ?string $title = 'Stock history';
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->modelLabel('change')
+            ->modifyQueryUsing(fn ($query) => $query->with(['location.parent.parent', 'purchase.supply.purchases', 'user']))
+            ->defaultSort(fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'))
+            ->columns([
+                TextColumn::make('created_at')
+                    ->label('Date')
+                    ->dateTime(),
+                TextColumn::make('type')
+                    ->badge(),
+                TextColumn::make('quantity')
+                    ->formatStateUsing(fn (float $state) => ($state > 0 ? '+' : '').$this->getOwnerRecord()->unit->format($state)),
+                TextColumn::make('location')
+                    ->state(fn (StockChange $record) => $record->location?->fullNameWithPosition())
+                    ->placeholder('No location')
+                    ->wrap(),
+                TextColumn::make('cost')
+                    ->state(fn (StockChange $record) => $record->cost() === null ? null : Money::perUnit($record->cost()))
+                    ->placeholder(fn (StockChange $record) => $record->canHaveCost() ? 'Unknown' : null),
+                TextColumn::make('reason')
+                    ->wrap(),
+                TextColumn::make('user.name')
+                    ->label('By')
+                    ->visibleFrom('md'),
+            ])
+            ->recordActions([
+                Action::make('undo')
+                    ->icon(Heroicon::OutlinedArrowUturnLeft)
+                    ->color('gray')
+                    ->iconButton()
+                    ->tooltip('Undo')
+                    ->visible(fn (StockChange $record) => $record->canBeUndone())
+                    ->requiresConfirmation()
+                    ->modalDescription('This takes back the change, with everything else that was saved in the same go.')
+                    ->action(function (Action $action, StockChange $record) {
+                        StockActions::attempt($action, fn () => $this->getOwnerRecord()->undoStockChange($record));
+                        $this->dispatch(StockActions::CHANGED);
+                    }),
+            ])
+            ->emptyStateHeading('Nothing went in or out yet');
+    }
+}

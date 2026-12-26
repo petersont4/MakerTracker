@@ -2,6 +2,7 @@
 
 namespace App\Filament\Purchases;
 
+use App\Models\Supply;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
@@ -13,7 +14,13 @@ trait CreatesFirstPurchase
         $record = parent::handleRecordCreation(Arr::except($data, ['has_purchase', 'purchase']));
 
         if ($data['has_purchase'] ?? false) {
-            $record->purchases()->create($data['purchase']);
+            $purchase = $record->purchases()->create(Arr::except($data['purchase'], 'location_id'));
+
+            if ($record instanceof Supply) {
+                // The chosen locations are saved after this, so they come from the form.
+                $chosen = array_values($this->data['locations'] ?? []);
+                $record->placePurchase($purchase, count($chosen) === 1 ? (int) $chosen[0] : $data['purchase']['location_id'] ?? null);
+            }
         }
 
         return $record;
