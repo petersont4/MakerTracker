@@ -96,7 +96,7 @@ class StockTest extends TestCase
         $this->assertSame([10.0, 0.0], [$found->quantity, $found->cost()]);
 
         $this->tab(StockRelationManager::class, $supply)
-            ->callAction(TestAction::make('count')->table((string) $this->drawer->id), ['quantity' => 148]);
+            ->callAction(TestAction::make('count')->table((string) $this->drawer->id), ['quantity' => 148, 'reason' => 'Lost']);
         $this->assertStock([148.0, 60.0, 0.0], $supply);
         $shrink = $supply->stockChanges()->where('type', StockChangeType::Shrink)->sole();
         $this->assertSame([-2.0, 2.0, $this->user->id], [$shrink->quantity, $shrink->cost(), $shrink->user_id]);
@@ -108,16 +108,35 @@ class StockTest extends TestCase
         $this->assertSame($changes, StockChange::count());
     }
 
-    public function test_a_count_that_is_lower_keeps_the_reason(): void
+    public function test_a_lower_count_needs_a_reason(): void
+    {
+        $this->buy($supply = $this->supply(1), 10);
+        $count = fn (int $counted, ?string $reason) => $this->tab(StockRelationManager::class, $supply)
+            ->callAction(TestAction::make('count')->table((string) $this->drawer->id), ['quantity' => $counted, 'reason' => $reason]);
+
+        $count(8, null)->assertHasFormErrors(['reason' => 'required']);
+        $this->assertStock([10.0, 0.0, 0.0], $supply);
+
+        $count(8, 'Broken')->assertHasNoFormErrors();
+        $this->assertSame('Broken', $supply->stockChanges()->latest('id')->value('reason'));
+
+        $count(8, null)->assertHasNoFormErrors();
+        $count(9, null)->assertHasNoFormErrors();
+        $this->assertStock([9.0, 0.0, 0.0], $supply);
+
+        Livewire::test(ListSupplies::class)
+            ->callAction(TestAction::make('count')->table($supply), ['quantity' => 1])
+            ->assertHasFormErrors(['reason' => 'required']);
+    }
+
+    public function test_shrink_needs_a_reason(): void
     {
         $this->buy($supply = $this->supply(1), 10);
 
-        foreach ([[8, 'Broken', 'Broken'], [7, null, StockChange::COUNTED], [9, 'Broken', StockChange::COUNTED]] as [$counted, $reason, $saved]) {
-            $this->tab(StockRelationManager::class, $supply)
-                ->callAction(TestAction::make('count')->table((string) $this->drawer->id), ['quantity' => $counted, 'reason' => $reason])
-                ->assertHasNoFormErrors();
-            $this->assertSame($saved, $supply->stockChanges()->latest('id')->value('reason'));
-        }
+        $this->tab(StockRelationManager::class, $supply)
+            ->callAction(TestAction::make('shrink')->table((string) $this->drawer->id), ['quantity' => 1])
+            ->assertHasFormErrors(['reason' => 'required']);
+        $this->assertStock([10.0, 0.0, 0.0], $supply);
     }
 
     public function test_the_stock_tab_shows_the_new_numbers_right_away(): void
@@ -126,9 +145,9 @@ class StockTest extends TestCase
         $key = (string) $this->drawer->id;
 
         $this->tab(StockRelationManager::class, $supply)
-            ->callAction(TestAction::make('count')->table($key), ['quantity' => 9])
+            ->callAction(TestAction::make('count')->table($key), ['quantity' => 9, 'reason' => 'Lost'])
             ->assertTableColumnStateSet('quantity', '9 pcs', $key)
-            ->callAction(TestAction::make('shrink')->table($key), ['quantity' => 2])
+            ->callAction(TestAction::make('shrink')->table($key), ['quantity' => 2, 'reason' => 'Lost'])
             ->assertTableColumnStateSet('quantity', '7 pcs', $key)
             ->callAction(TestAction::make('move')->table($key), ['quantity' => 3, 'to' => (string) $this->tote->id])
             ->assertTableColumnStateSet('quantity', '4 pcs', $key)
@@ -144,7 +163,7 @@ class StockTest extends TestCase
         $supply->countStock(35, $this->drawer->id);
 
         $this->tab(StockRelationManager::class, $supply)
-            ->callAction(TestAction::make('shrink')->table((string) $this->drawer->id), ['quantity' => 32])
+            ->callAction(TestAction::make('shrink')->table((string) $this->drawer->id), ['quantity' => 32, 'reason' => 'Lost'])
             ->assertHasNoFormErrors();
 
         $shrinks = $supply->stockChanges()->where('type', StockChangeType::Shrink)->orderBy('id')->get();
@@ -166,7 +185,7 @@ class StockTest extends TestCase
         $this->buy($supply = $this->supply(1), 5);
 
         $this->tab(StockRelationManager::class, $supply)
-            ->callAction(TestAction::make('shrink')->table((string) $this->drawer->id), ['quantity' => 8])
+            ->callAction(TestAction::make('shrink')->table((string) $this->drawer->id), ['quantity' => 8, 'reason' => 'Lost'])
             ->assertNotified('Not saved')
             ->dispatch(StockActions::COUNT_INSTEAD, location: (string) $this->drawer->id)
             ->fillForm(['quantity' => 9])
@@ -181,7 +200,7 @@ class StockTest extends TestCase
         $this->buy($supply = $this->supply(), 10);
         $supply->moveStock(4, null, $this->drawer->id);
 
-        foreach (['shrink' => [], 'move' => ['to' => (string) $this->tote->id]] as $action => $data) {
+        foreach (['shrink' => ['reason' => 'Lost'], 'move' => ['to' => (string) $this->tote->id]] as $action => $data) {
             $this->tab(StockRelationManager::class, $supply)
                 ->callAction(TestAction::make($action)->table((string) $this->drawer->id), ['quantity' => 5] + $data)
                 ->assertNotified('Not saved')
@@ -191,7 +210,7 @@ class StockTest extends TestCase
         }
 
         $this->tab(StockRelationManager::class, $supply)
-            ->callAction(TestAction::make('shrink')->table((string) $this->drawer->id), ['quantity' => 1.5])
+            ->callAction(TestAction::make('shrink')->table((string) $this->drawer->id), ['quantity' => 1.5, 'reason' => 'Lost'])
             ->assertHasFormErrors(['quantity' => 'integer']);
         $this->assertStock([4.0, 0.0, 6.0], $supply);
     }

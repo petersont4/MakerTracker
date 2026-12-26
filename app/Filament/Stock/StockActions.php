@@ -14,6 +14,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Js;
@@ -44,6 +45,9 @@ class StockActions
                 // Asked in the browser while typing, so it is there before Save is clicked.
                 self::reason()
                     ->label('Reason for the Shrink')
+                    ->required(fn (Get $get) => filled($get('quantity')) && filled($get('location'))
+                        && (float) $get('quantity') < self::supply($livewire, $record)->stockAt(self::locationId($get('location'))))
+                    ->markAsRequired()
                     ->visibleJs(self::isLessThanRecordedJs(self::supply($livewire, $record))),
             ])
             ->action(function (Action $action, Component $livewire, mixed $record, array $data) {
@@ -69,7 +73,7 @@ class StockActions
             ->schema(fn (Component $livewire, mixed $record) => [
                 self::location($livewire, $record),
                 self::quantity(self::supply($livewire, $record))->rule('gt:0'),
-                self::reason(),
+                self::reason()->required(),
             ])
             ->action(function (Action $action, Component $livewire, mixed $record, array $data) {
                 self::attempt($action, fn () => self::supply($livewire, $record)
@@ -175,7 +179,7 @@ class StockActions
             ->whereNotIn('reason', [StockChange::COUNTED, StockChange::WEIGHED, StockChange::EMPTIED])
             ->distinct()
             ->pluck('reason'), 'reason')
-            ->placeholder('None');
+            ->validationMessages(['required' => 'Choose a reason, or add one with the + button.']);
     }
 
     private static function isLessThanRecordedJs(Supply $supply): string
