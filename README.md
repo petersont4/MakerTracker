@@ -48,7 +48,7 @@ docker compose exec app tar -C storage/app -cz private > photos.tar.gz
 ## Locations
 
 Every tool and supply can have one or more locations, and locations are inside each other. They are all in the
-database, so they are added and changed on the **Locations** page, without touching the code.
+database, so they are added and changed under **Settings > Locations**, without touching the code.
 
 | Location | Inside it | Position |
 | --- | --- | --- |
