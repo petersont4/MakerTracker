@@ -3,11 +3,11 @@
 namespace App\Filament\Resources\Locations\Schemas;
 
 use App\Enums\LocationType;
+use App\Filament\PhotoField;
 use App\Models\Location;
 use App\Rules\LeavesRoomOnGrid;
 use Closure;
 use Filament\Forms\Components\ColorPicker;
-use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -40,20 +40,10 @@ class LocationForm
                 self::position(),
                 self::boardSize(),
                 self::compartments(),
-                FileUpload::make('photo')
+                PhotoField::make('photo', Location::PHOTO_DISK, Location::PHOTO_FOLDER)
                     ->label('Photo (optional)')
                     ->validationAttribute('photo')
-                    ->columnSpanFull()
-                    ->disk(Location::PHOTO_DISK)
-                    ->directory(Location::PHOTO_FOLDER)
-                    ->visibility('private')
-                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-                    ->preventFilePathTampering()
-                    // The browser makes large photos smaller before it sends them.
-                    ->automaticallyResizeImagesMode('contain')
-                    ->automaticallyResizeImagesToWidth('1920')
-                    ->automaticallyResizeImagesToHeight('1920')
-                    ->automaticallyUpscaleImagesWhenResizing(false),
+                    ->columnSpanFull(),
             ]);
     }
 
