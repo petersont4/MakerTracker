@@ -18,7 +18,7 @@ class ReusableTextSelect
      * @param  Closure(): Collection<int, string>  $used  The texts to choose from.
      * @param  string  $noun  What one is called, such as "store".
      */
-    public static function make(string $name, Closure $used, string $noun, int $maxLength = 255): Select
+    public static function make(string $name, Closure $used, string $noun): Select
     {
         return Select::make($name)
             // The chosen one is always in the list, also when it was just added and isn't saved yet.
@@ -36,7 +36,7 @@ class ReusableTextSelect
                     ->label('Name')
                     ->required()
                     ->trim()
-                    ->maxLength($maxLength),
+                    ->maxLength(255),
             ])
             // An existing text in other capitals is the same one.
             ->createOptionUsing(fn (array $data) => $used()->first(fn (string $text) => mb_strtolower($text) === mb_strtolower($data['text'])) ?? $data['text'])

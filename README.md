@@ -70,7 +70,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 
 | Folder | What is in it |
 | --- | --- |
-| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, and `Purchase` (of a tool or a supply) |
+| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), and `Purchase` (of a tool or a supply) |
 | `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
 | `app/Filament/Purchases` | What the tool and supply pages share: the fields, list and columns for purchases |

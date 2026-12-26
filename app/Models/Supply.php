@@ -6,14 +6,12 @@ use App\Enums\Unit;
 use App\Models\Concerns\HasPurchases;
 use Database\Factories\SupplyFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Str;
 
 /** Something that gets used up, such as screws or wire. */
-#[Fillable(['name', 'supply_category_id', 'unit', 'package', 'notes'])]
+#[Fillable(['name', 'supply_category_id', 'unit', 'package_type_id', 'notes'])]
 class Supply extends Model
 {
     /** @use HasFactory<SupplyFactory> */
@@ -45,14 +43,14 @@ class Supply extends Model
         return $this->unit;
     }
 
-    public function purchasePackage(): ?string
+    /** @return BelongsTo<PackageType, $this> */
+    public function packageType(): BelongsTo
     {
-        return $this->package;
+        return $this->belongsTo(PackageType::class);
     }
 
-    /** Stored in lowercase, because it is used in the middle of sentences: "cost per spool". */
-    protected function package(): Attribute
+    public function purchasePackage(): ?string
     {
-        return Attribute::set(fn (?string $value) => filled($value) ? Str::lower(trim($value)) : null);
+        return $this->packageType?->name;
     }
 }

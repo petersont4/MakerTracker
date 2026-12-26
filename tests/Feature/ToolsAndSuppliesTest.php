@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Unit;
 use App\Filament\Purchases\PurchasesRelationManager;
+use App\Filament\Resources\PackageTypes\Pages\ManagePackageTypes;
 use App\Filament\Resources\Supplies\Pages\CreateSupply;
 use App\Filament\Resources\Supplies\Pages\EditSupply;
 use App\Filament\Resources\Supplies\Pages\ListSupplies;
@@ -13,6 +14,7 @@ use App\Filament\Resources\Tools\Pages\CreateTool;
 use App\Filament\Resources\Tools\Pages\EditTool;
 use App\Filament\Resources\Tools\Pages\ListTools;
 use App\Filament\Resources\Tools\ToolResource;
+use App\Models\PackageType;
 use App\Models\Purchase;
 use App\Models\Supply;
 use App\Models\SupplyCategory;
@@ -133,7 +135,7 @@ class ToolsAndSuppliesTest extends TestCase
     public function test_a_spool_is_bought_at_a_cost_per_spool_and_used_at_a_cost_per_gram(): void
     {
         Livewire::test(CreateSupply::class)
-            ->fillForm(['name' => 'Black PLA', 'unit' => Unit::Grams->value, 'package' => 'Spool'])
+            ->fillForm(['name' => 'Black PLA', 'unit' => Unit::Grams->value, 'package_type_id' => $this->packageType('spool')->id])
             ->fillForm(['purchase' => ['packages' => 1.5, 'package_cost' => 19.99]])
             ->assertSee('How many spools')
             ->assertSee('Cost per spool')
@@ -145,7 +147,7 @@ class ToolsAndSuppliesTest extends TestCase
             ->assertHasNoFormErrors();
 
         $supply = Supply::sole();
-        $this->assertSame('spool', $supply->package);
+        $this->assertSame('spool', $supply->packageType->name);
 
         $purchase = $supply->purchases()->sole();
         $this->assertSame(2000.0, $purchase->quantity);
@@ -163,7 +165,7 @@ class ToolsAndSuppliesTest extends TestCase
 
     public function test_every_purchase_is_kept_separately_at_its_own_price(): void
     {
-        $supply = Supply::factory()->create(['package' => 'pack']);
+        $supply = Supply::factory()->create(['package_type_id' => $this->packageType('pack')->id]);
         $first = Purchase::factory()->for($supply)->create(['packages' => 1, 'package_size' => 100, 'package_cost' => 1.95]);
 
         $list = Livewire::test(PurchasesRelationManager::class, ['ownerRecord' => $supply, 'pageClass' => EditSupply::class])
@@ -251,6 +253,34 @@ class ToolsAndSuppliesTest extends TestCase
 
         $this->assertSame(0, SupplyCategory::count());
         $this->assertNull($supply->fresh()->supply_category_id);
+    }
+
+    public function test_package_types_are_managed_but_one_in_use_is_not_deleted(): void
+    {
+        $spool = $this->packageType('spool');
+        $box = $this->packageType('box');
+        $supply = Supply::factory()->for($spool)->create();
+
+        Livewire::test(ManagePackageTypes::class)
+            ->assertCanSeeTableRecords(PackageType::all())
+            ->callAction(CreateAction::class, ['name' => 'SPOOL'])
+            ->assertHasFormErrors(['name' => 'unique']);
+
+        Livewire::test(ManagePackageTypes::class)
+            ->callAction(CreateAction::class, ['name' => 'Jar'])
+            ->assertHasNoFormErrors()
+            ->callAction(TestAction::make(EditAction::class)->table($spool), ['name' => 'Reel'])
+            ->assertHasNoFormErrors()
+            ->assertActionDisabled(TestAction::make(DeleteAction::class)->table($spool))
+            ->callAction(TestAction::make(DeleteAction::class)->table($box));
+
+        $this->assertSame('reel', $supply->fresh()->purchasePackage());
+        $this->assertSame(['bottle', 'jar', 'pack', 'reel', 'roll'], PackageType::query()->orderBy('name')->pluck('name')->all());
+    }
+
+    private function packageType(string $name): PackageType
+    {
+        return PackageType::query()->where('name', $name)->sole();
     }
 
     public function test_a_category_can_be_added_while_adding_a_supply(): void

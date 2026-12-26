@@ -4,9 +4,9 @@ namespace App\Filament\Resources\Supplies\Schemas;
 
 use App\Enums\Unit;
 use App\Filament\Purchases\FirstPurchaseSection;
+use App\Filament\Resources\PackageTypes\PackageTypeResource;
 use App\Filament\Resources\SupplyCategories\SupplyCategoryResource;
-use App\Filament\ReusableTextSelect;
-use App\Models\Supply;
+use App\Models\PackageType;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -14,7 +14,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Str;
 
 class SupplyForm
 {
@@ -52,11 +51,16 @@ class SupplyForm
                             ->helperText(fn (string $operation) => $operation === 'edit'
                                 ? 'Changing this keeps the numbers in its purchases as they are.'
                                 : null),
-                        ReusableTextSelect::make('package', fn () => Supply::query()->whereNotNull('package')->distinct()->pluck('package')
-                            ->merge(['bottle', 'box', 'pack', 'roll', 'spool']), 'package', maxLength: 50)
+                        Select::make('package_type_id')
                             ->label('Bought in')
                             ->placeholder('Nothing, it is bought loose')
-                            ->live(),
+                            ->relationship('packageType', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->live()
+                            ->createOptionForm([PackageTypeResource::nameField()])
+                            ->createOptionModalHeading('New package type')
+                            ->createOptionAction(fn (Action $action) => $action->label('New package type')),
                         Textarea::make('notes')
                             ->autosize()
                             ->maxLength(5000)
@@ -64,7 +68,7 @@ class SupplyForm
                     ]),
                 FirstPurchaseSection::make(
                     fn (Get $get) => self::unit($get('unit')),
-                    fn (Get $get) => filled($get('package')) ? Str::lower(trim($get('package'))) : null,
+                    fn (Get $get) => PackageType::query()->find($get('package_type_id'))?->name,
                 ),
             ]);
     }

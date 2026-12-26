@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\Unit;
+use App\Models\PackageType;
 use App\Models\Purchase;
 use App\Models\Supply;
 use App\Models\SupplyCategory;
@@ -101,7 +102,7 @@ class SampleDataSeeder extends Seeder
             $category = SupplyCategory::factory()->create(['name' => $category]);
 
             foreach ($supplies as $name => [$unit, $package, $purchases]) {
-                $supply = Supply::factory()->for($category, 'category')->create(['name' => $name, 'unit' => $unit, 'package' => $package]);
+                $supply = Supply::factory()->for($category, 'category')->create(['name' => $name, 'unit' => $unit, 'package_type_id' => PackageType::query()->where('name', $package)->value('id')]);
 
                 foreach ($purchases as $purchase) {
                     Purchase::factory()->for($supply)->create($this->purchase(...$purchase));
