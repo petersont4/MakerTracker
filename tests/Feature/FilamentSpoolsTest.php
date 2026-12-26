@@ -1,0 +1,392 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\StockChangeType;
+use App\Enums\Unit;
+use App\Exceptions\NotEnoughStock;
+use App\Filament\Purchases\PurchasesRelationManager;
+use App\Filament\Resources\FilamentBrands\Pages\ManageFilamentBrands;
+use App\Filament\Resources\FilamentMaterials\Pages\ManageFilamentMaterials;
+use App\Filament\Resources\Spools\Pages\AddSpools;
+use App\Filament\Resources\Spools\Pages\ListSpools;
+use App\Filament\Resources\Spools\Pages\ViewSpool;
+use App\Filament\Resources\Supplies\Pages\EditSupply;
+use App\Filament\Resources\Supplies\Pages\ListSupplies;
+use App\Filament\Spools\SpoolActions;
+use App\Filament\Spools\SpoolsRelationManager;
+use App\Filament\Stock\StockHistoryRelationManager;
+use App\Filament\Stock\StockRelationManager;
+use App\Models\FilamentBrand;
+use App\Models\FilamentMaterial;
+use App\Models\Location;
+use App\Models\Purchase;
+use App\Models\Spool;
+use App\Models\Supply;
+use App\Models\User;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\Testing\TestAction;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class FilamentSpoolsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Location $rack;
+
+    private Location $shelf;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create());
+        $this->rack = Location::factory()->bin()->create(['name' => 'Rack']);
+        $this->shelf = Location::factory()->bin()->create(['name' => 'Shelf']);
+    }
+
+    private function filament(): Supply
+    {
+        $supply = Supply::factory()->filament('Black')->create();
+        $supply->filamentBrand->emptySpools()->create(['name' => 'Plastic', 'weight' => 230]);
+
+        return $supply;
+    }
+
+    private function buy(Supply $supply, int $spools = 1, ?Location $location = null, int $weight = 1000): Purchase
+    {
+        $purchase = Purchase::factory()->for($supply)->create(['packages' => $spools, 'package_size' => $weight, 'package_cost' => 20]);
+        $supply->placePurchase($purchase, $location?->id);
+
+        return $purchase;
+    }
+
+    private function spool(?Location $location = null): Spool
+    {
+        return $this->buy($this->filament(), 1, $location ?? $this->rack)->spools()->sole();
+    }
+
+    /** What the stock of the filament says has to match what its spools say. */
+    private function assertSpool(float $left, ?Location $location, Spool $spool): void
+    {
+        $spool = $spool->fresh();
+        $this->assertSame([$left, $location?->id], [$spool->left(), $spool->location_id]);
+
+        $supply = $spool->supply;
+        foreach ([$this->rack->id, $this->shelf->id, null] as $id) {
+            $this->assertSame((float) $supply->spools->where('location_id', $id)->sum(fn (Spool $spool) => $spool->left()), $supply->stockAt($id));
+        }
+        $this->assertEqualsCanonicalizing(
+            $supply->spools->filter(fn (Spool $spool) => $spool->left() > 0)->pluck('location_id')->filter()->unique()->values()->all(),
+            $supply->locations->pluck('id')->all(),
+        );
+    }
+
+    public function test_adding_spools_makes_one_record_for_each(): void
+    {
+        $supply = $this->filament();
+
+        Livewire::test(AddSpools::class)
+            ->fillForm(['supply_id' => $supply->id, 'packages' => 3, 'package_size' => 750, 'package_cost' => 18.75, 'location_id' => $this->rack->id])
+            ->call('create')
+            ->assertHasNoFormErrors()
+            ->assertNotified('Spools added');
+
+        $this->assertCount(3, $supply->spools);
+        $supply->spools->each(fn (Spool $spool) => $this->assertSpool(750, $this->rack, $spool));
+        $this->assertSame(0.025, $supply->purchases()->sole()->unitCost());
+
+        Livewire::test(AddSpools::class)
+            ->assertSchemaStateSet(['package_size' => 750])
+            ->fillForm(['supply_id' => $supply->id, 'packages' => 1.5])
+            ->call('create')
+            ->assertHasFormErrors(['packages' => 'integer']);
+    }
+
+    public function test_a_new_filament_is_added_along_with_its_spools(): void
+    {
+        $brand = FilamentBrand::factory()->create(['name' => 'Overture']);
+        $material = FilamentMaterial::query()->where('name', 'PLA')->sole();
+        $data = ['filament_brand_id' => $brand->id, 'filament_material_id' => $material->id, 'color_name' => 'Black', 'color_hex' => '#000000'];
+
+        $page = Livewire::test(AddSpools::class)
+            ->callAction(TestAction::make('createOption')->schemaComponent('supply_id'), $data)
+            ->assertHasNoFormErrors();
+        $supply = Supply::query()->sole();
+        $this->assertSame(['Overture PLA Black', Unit::Grams, 'spool', '#000000'], [$supply->name, $supply->unit, $supply->purchasePackage(), $supply->color_hex]);
+        $page->assertSchemaStateSet(['supply_id' => $supply->id]);
+
+        Livewire::test(AddSpools::class)
+            ->callAction(TestAction::make('createOption')->schemaComponent('supply_id'), ['color_name' => 'black'] + $data)
+            ->assertHasFormErrors(['color_name']);
+    }
+
+    public function test_a_print_is_logged_on_a_spool(): void
+    {
+        $spool = $this->spool();
+
+        Livewire::test(ListSpools::class)
+            ->callAction(TestAction::make('logPrint')->table($spool), ['grams' => 120.5, 'reason' => 'Bracket'])
+            ->assertHasNoFormErrors()
+            ->assertNotified('Print logged');
+
+        $this->assertSpool(879.5, $this->rack, $spool);
+        $change = $spool->stockChanges()->where('type', StockChangeType::Used)->sole();
+        $this->assertSame([-120.5, 'Bracket', $spool->purchase_id], [$change->quantity, $change->reason, $change->purchase_id]);
+        $this->assertEqualsWithDelta(2.41, $change->cost(), 0.0001);
+    }
+
+    public function test_weighing_is_offered_when_a_print_needs_more_than_is_left(): void
+    {
+        $spool = $this->spool();
+
+        foreach ([
+            [Livewire::test(ListSpools::class), TestAction::make('logPrint')->table($spool)],
+            [Livewire::test(SpoolsRelationManager::class, ['ownerRecord' => $spool->supply, 'pageClass' => EditSupply::class]), TestAction::make('logPrint')->table($spool)],
+            [Livewire::test(ViewSpool::class, ['record' => $spool->id]), 'logPrint'],
+        ] as $index => [$page, $action]) {
+            $page->callAction($action, ['grams' => 5000])
+                ->assertNotified('Not saved')
+                ->dispatch(SpoolActions::WEIGH_INSTEAD, spool: $spool->id)
+                ->fillForm(['weight' => 1240 + $index])
+                ->callMountedAction()
+                ->assertHasNoFormErrors();
+            $this->assertSpool(1010 + $index, $this->rack, $spool);
+        }
+    }
+
+    public function test_weighing_saves_the_difference(): void
+    {
+        $spool = $this->spool();
+        $plastic = $spool->supply->filamentBrand->emptySpools()->sole();
+        $weigh = fn (float $weight) => Livewire::test(ListSpools::class)
+            ->callAction(TestAction::make('weigh')->table($spool), ['weight' => $weight])
+            ->assertHasNoFormErrors()
+            ->assertNotified('Weight saved');
+
+        $weigh(1190);
+        $this->assertSpool(960, $this->rack, $spool);
+        $this->assertSame(-40.0, $spool->stockChanges()->where('type', StockChangeType::Shrink)->sole()->quantity);
+        $this->assertSame($plastic->id, $spool->fresh()->empty_spool_id);
+
+        $weigh(1200);
+        $this->assertSpool(970, $this->rack, $spool);
+        $found = $spool->stockChanges()->where('type', StockChangeType::Found)->sole();
+        $this->assertSame([10.0, 0.0], [$found->quantity, $found->cost()]);
+
+        $count = $spool->stockChanges()->count();
+        $weigh(1200);
+        $this->assertSame($count, $spool->stockChanges()->count());
+
+        // What was bought goes first, and then what was found.
+        $spool->supply->useFromSpool($spool, 965);
+        $this->assertSame([-960.0, -5.0], $spool->stockChanges()->where('type', StockChangeType::Used)->orderBy('id')->pluck('quantity')->all());
+        $this->assertSpool(5, $this->rack, $spool);
+
+        Livewire::test(ListSpools::class)
+            ->callAction(TestAction::make('weigh')->table($spool), ['weight' => 229])
+            ->assertHasFormErrors(['weight']);
+    }
+
+    public function test_a_brand_can_have_several_empty_spools(): void
+    {
+        $spool = $this->spool();
+
+        $page = Livewire::test(ListSpools::class)
+            ->mountAction(TestAction::make('weigh')->table($spool))
+            ->callAction(TestAction::make('createOption')->schemaComponent('empty_spool_id'), ['name' => 'Cardboard', 'weight' => 140])
+            ->assertHasNoFormErrors();
+        $cardboard = $spool->supply->filamentBrand->emptySpools()->where('name', 'Cardboard')->sole();
+
+        $page->fillForm(['weight' => 1000])->callMountedAction()->assertHasNoFormErrors();
+        $this->assertSpool(860, $this->rack, $spool);
+        $this->assertSame($cardboard->id, $spool->fresh()->empty_spool_id);
+    }
+
+    public function test_a_spool_moves_with_what_is_left(): void
+    {
+        $spool = $this->spool();
+        $spool->supply->useFromSpool($spool, 300);
+
+        Livewire::test(ListSpools::class)
+            ->callAction(TestAction::make('move')->table($spool), ['location' => $this->shelf->id])
+            ->assertHasNoFormErrors();
+        $this->assertSpool(700, $this->shelf, $spool);
+
+        Livewire::test(ListSpools::class)->callAction(TestAction::make('move')->table($spool), ['location' => 'none']);
+        $this->assertSpool(700, null, $spool);
+    }
+
+    public function test_an_empty_spool_is_hidden_from_the_list(): void
+    {
+        $spool = $this->spool();
+        $other = $this->buy($spool->supply, 1, $this->shelf)->spools()->sole();
+
+        Livewire::test(ViewSpool::class, ['record' => $spool->id])
+            ->callAction('finish')
+            ->assertActionHidden('finish');
+        $this->assertSpool(0, $this->rack, $spool);
+
+        Livewire::test(ListSpools::class)
+            ->assertCanSeeTableRecords([$other])
+            ->assertCanNotSeeTableRecords([$spool])
+            ->removeTableFilters()
+            ->assertCanSeeTableRecords([$other, $spool]);
+    }
+
+    public function test_the_last_change_of_a_spool_can_be_undone(): void
+    {
+        $spool = $this->spool();
+        $spool->supply->useFromSpool($spool, 300);
+        $spool->supply->moveSpool($spool, $this->shelf->id);
+        [$used, $move] = [$spool->stockChanges()->where('type', StockChangeType::Used)->sole(), $spool->stockChanges()->where('type', StockChangeType::Move)->first()];
+
+        $history = Livewire::test(StockHistoryRelationManager::class, ['ownerRecord' => $spool, 'pageClass' => ViewSpool::class])
+            ->callAction(TestAction::make('undo')->table($used))
+            ->assertNotified('Not saved');
+        $this->assertSpool(700, $this->shelf, $spool);
+
+        $history->unmountAction()->callAction(TestAction::make('undo')->table($move));
+        $this->assertSpool(700, $this->rack, $spool);
+
+        // Changes to another spool don't get in the way.
+        $other = $this->buy($spool->supply, 1, $this->shelf)->spools()->sole();
+        $other->supply->useFromSpool($other, 10);
+        Livewire::test(StockHistoryRelationManager::class, ['ownerRecord' => $spool->supply, 'pageClass' => EditSupply::class])
+            ->callAction(TestAction::make('undo')->table($used));
+        $this->assertSpool(1000, $this->rack, $spool);
+        $this->assertSpool(990, $this->shelf, $other);
+    }
+
+    public function test_changing_a_purchase_changes_its_spools(): void
+    {
+        $supply = $this->filament();
+        $purchase = $this->buy($supply, 3, $this->rack);
+        [$first, $second] = $purchase->spools()->orderBy('id')->get()->all();
+        $supply->useFromSpool($first, 400);
+        $supply->moveSpool($first, $this->shelf->id);
+
+        // The unused ones go first, starting with the newest.
+        $purchase->update(['packages' => 2]);
+        $this->assertEqualsCanonicalizing([$first->id, $second->id], $purchase->spools()->pluck('id')->all());
+
+        $purchase->update(['package_size' => 750]);
+        $this->assertSpool(350, $this->shelf, $first);
+        $this->assertSpool(750, $this->rack, $second);
+
+        $purchase->update(['packages' => 4]);
+        $this->assertSame(4, $purchase->spools()->count());
+        $this->assertSpool(350, $this->shelf, $first);
+
+        foreach ([['package_size' => 300], ['packages' => 0]] as $change) {
+            try {
+                $purchase->fresh()->update($change);
+                $this->fail('Used filament was taken away.');
+            } catch (NotEnoughStock) {
+                $this->assertSpool(350, $this->shelf, $first);
+            }
+        }
+
+        // The cost has nothing to do with the spools.
+        $purchase->fresh()->update(['package_cost' => 30]);
+        $this->assertSame(4, $purchase->spools()->count());
+    }
+
+    public function test_a_purchase_of_unused_spools_can_be_deleted(): void
+    {
+        $supply = $this->filament();
+        $used = $this->buy($supply, 1, $this->rack);
+        $unused = $this->buy($supply, 2, $this->shelf);
+        $supply->useFromSpool($used->spools()->sole(), 1);
+
+        $tab = Livewire::test(PurchasesRelationManager::class, ['ownerRecord' => $supply, 'pageClass' => EditSupply::class])
+            ->callAction(TestAction::make(DeleteAction::class)->table($unused));
+        $this->assertSame([$used->id], $supply->purchases()->pluck('id')->all());
+        $this->assertSame(1, Spool::count());
+
+        $tab->callAction(TestAction::make(DeleteAction::class)->table($used))->assertNotified('Not saved');
+        $this->assertSpool(999, $this->rack, $used->spools()->sole());
+    }
+
+    public function test_a_purchase_on_the_supply_page_adds_spools(): void
+    {
+        $supply = $this->filament();
+
+        Livewire::test(PurchasesRelationManager::class, ['ownerRecord' => $supply, 'pageClass' => EditSupply::class])
+            ->callAction(TestAction::make(CreateAction::class)->table(), ['packages' => 2, 'package_size' => 1000, 'location_id' => $this->shelf->id])
+            ->assertHasNoFormErrors();
+
+        $this->assertCount(2, $supply->spools);
+        $supply->spools->each(fn (Spool $spool) => $this->assertSpool(1000, $this->shelf, $spool));
+    }
+
+    public function test_filament_has_its_own_tab_and_fields_on_the_supply_page(): void
+    {
+        $spool = $this->spool();
+        $supply = $spool->supply;
+        $loose = Supply::factory()->create();
+
+        $this->assertTrue(SpoolsRelationManager::canViewForRecord($supply, EditSupply::class));
+        $this->assertFalse(StockRelationManager::canViewForRecord($supply, EditSupply::class));
+        $this->assertFalse(SpoolsRelationManager::canViewForRecord($loose, EditSupply::class));
+
+        Livewire::test(EditSupply::class, ['record' => $supply->id])
+            ->assertFormFieldHidden('name')
+            ->assertFormFieldHidden('locations')
+            ->fillForm(['color_name' => 'Matte black'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertStringEndsWith('Matte black', $supply->fresh()->name);
+        $this->assertSpool(1000, $this->rack, $spool);
+
+        Livewire::test(EditSupply::class, ['record' => $loose->id])->assertFormFieldHidden('color_name')->assertFormFieldVisible('name');
+        Livewire::test(ListSupplies::class)
+            ->assertActionHidden(TestAction::make('count')->table($supply))
+            ->assertActionVisible(TestAction::make('count')->table($loose));
+
+        $this->get(ViewSpool::getUrl(['record' => $spool]))->assertOk()->assertSee('Matte black');
+        $this->get(EditSupply::getUrl(['record' => $supply]))->assertOk()->assertSee('Spools');
+    }
+
+    public function test_stock_of_filament_only_changes_per_spool(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->spool()->supply->countStock(5, $this->rack->id);
+    }
+
+    public function test_deleting_a_location_keeps_its_spools(): void
+    {
+        $spool = $this->spool();
+        $this->rack->delete();
+
+        $this->assertSame([1000.0, null], [$spool->fresh()->left(), $spool->fresh()->location_id]);
+        $this->assertSame(1000.0, $spool->supply->fresh()->stockAt(null));
+    }
+
+    public function test_brands_and_materials_are_managed_in_the_app(): void
+    {
+        Livewire::test(ManageFilamentBrands::class)
+            ->callAction(CreateAction::class, ['name' => 'Overture', 'emptySpools' => [['name' => 'Plastic', 'weight' => 235], ['name' => 'Cardboard', 'weight' => 150]]])
+            ->assertHasNoFormErrors();
+        $brand = FilamentBrand::query()->sole();
+        $this->assertSame([235.0, 150.0], $brand->emptySpools()->orderBy('id')->pluck('weight')->all());
+
+        $supply = Supply::factory()->filament('Black')->create(['filament_brand_id' => $brand->id]);
+        Livewire::test(ManageFilamentBrands::class)
+            ->assertActionDisabled(TestAction::make(DeleteAction::class)->table($brand))
+            ->callAction(TestAction::make(EditAction::class)->table($brand), ['name' => 'Polymaker'])
+            ->assertHasNoFormErrors();
+        $this->assertStringStartsWith('Polymaker ', $supply->fresh()->name);
+
+        Livewire::test(ManageFilamentMaterials::class)
+            ->assertActionDisabled(TestAction::make(DeleteAction::class)->table($supply->filamentMaterial))
+            ->callAction(CreateAction::class, ['name' => 'PCTG'])
+            ->assertHasNoFormErrors();
+        $this->assertTrue(FilamentMaterial::query()->where('name', 'PCTG')->exists());
+    }
+}

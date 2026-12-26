@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use InvalidArgumentException;
 
 /**
  * One time that a tool or a supply was bought: how many packages, how much is in each
@@ -70,6 +72,22 @@ class Purchase extends Model
     public function stockEntry(): HasOne
     {
         return $this->hasOne(StockChange::class)->where('type', StockChangeType::Purchase);
+    }
+
+    /** @return HasMany<Spool, $this> */
+    public function spools(): HasMany
+    {
+        return $this->hasMany(Spool::class);
+    }
+
+    /** How many spools it is, for filament. */
+    public function wholePackages(): int
+    {
+        if ($this->packages != (int) $this->packages) {
+            throw new InvalidArgumentException('Filament is bought in whole spools.');
+        }
+
+        return (int) $this->packages;
     }
 
     /** @return BelongsTo<Tool, $this> */

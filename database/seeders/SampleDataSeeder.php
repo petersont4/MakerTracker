@@ -3,9 +3,12 @@
 namespace Database\Seeders;
 
 use App\Enums\Unit;
+use App\Models\FilamentBrand;
+use App\Models\FilamentMaterial;
 use App\Models\Location;
 use App\Models\PackageType;
 use App\Models\Purchase;
+use App\Models\Spool;
 use App\Models\Supply;
 use App\Models\SupplyCategory;
 use App\Models\Tool;
@@ -36,6 +39,7 @@ class SampleDataSeeder extends Seeder
         $this->filamentRows();
         $this->tools();
         $this->supplies();
+        $this->filament();
     }
 
     /** Nobody can log in with these: their passwords are random. */
@@ -176,9 +180,6 @@ class SampleDataSeeder extends Seeder
             'Wire' => [
                 'Hookup wire 22 AWG, red' => [Unit::Feet, 'spool', [[1, 5.75, 'Sample Electronics', 300, 25], [1, 15.99, 'Sample Online', 90, 100]]],
             ],
-            'Filament' => [
-                'PLA filament, black' => [Unit::Grams, 'spool', [[1, 19.99, 'Sample Printing', 200, 1000], [2, 17.99, 'Sample Printing', 20, 1000]]],
-            ],
             'Resin' => [
                 'Standard resin, gray' => [Unit::Milliliters, 'bottle', [[1, 31.00, 'Sample Printing', 150, 1000]]],
             ],
@@ -193,7 +194,6 @@ class SampleDataSeeder extends Seeder
             'Resistor 220 ohm' => ['Drawer wall > Resistors'],
             'Resistor 10k ohm' => ['Drawer wall > Resistors'],
             'Hookup wire 22 AWG, red' => ['Shelving 1 > Shelf 2 > Wire Spools'],
-            'PLA filament, black' => ['Filament Row 1 > Section 2', 'Filament Row 2 > Section 1'],
             'M2 x 12 hex socket head screw' => ['Drawer wall > M2 > M2*12 Hex Socket Head'],
             'M2 nut' => ['Drawer wall > M2 > M2 Nut', 'Drawer wall > M5'],
         ];
@@ -220,7 +220,6 @@ class SampleDataSeeder extends Seeder
     {
         $counts = [
             'ESP32 development board' => ['Drawer wall > ESP32' => 5, 'Drawer wall > Arduino Nano' => 2],
-            'PLA filament, black' => ['Filament Row 1 > Section 2' => 1850],
             'M2 nut' => ['Drawer wall > M2 > M2 Nut' => 150, 'Drawer wall > M5' => 100],
         ];
 
@@ -232,7 +231,7 @@ class SampleDataSeeder extends Seeder
             }
         }
 
-        // The rest of the ESP32 boards and filament doesn't have a location yet.
+        // The rest of the ESP32 boards doesn't have a location yet.
         Supply::query()->where('name', 'ESP32 development board')->sole()->shrink(1, null, 'Broken');
 
         $screws = Supply::query()->where('name', 'M2 x 12 hex socket head screw')->sole();
@@ -241,6 +240,64 @@ class SampleDataSeeder extends Seeder
         foreach (['M2 x 12 hex socket head screw' => 100, 'Resistor 220 ohm' => 50, 'ESP32 development board' => 3] as $name => $minimum) {
             Supply::query()->where('name', $name)->update(['minimum_stock' => $minimum]);
         }
+    }
+
+    /** Two brands, with spools that are new, partly used and empty. */
+    private function filament(): void
+    {
+        $category = SupplyCategory::factory()->create(['name' => 'Filament']);
+
+        // What the empty spools of each brand weigh.
+        $brands = [
+            'Sample Filament' => ['Cardboard' => 140, 'Plastic' => 230],
+            'Example Plastics' => ['Plastic' => 210],
+        ];
+
+        foreach ($brands as $name => $emptySpools) {
+            $brand = FilamentBrand::factory()->create(['name' => $name]);
+
+            foreach ($emptySpools as $type => $weight) {
+                $brand->emptySpools()->create(['name' => $type, 'weight' => $weight]);
+            }
+        }
+
+        // The brand, material, color, minimum stock and purchases, each with its location.
+        $samples = [
+            ['Sample Filament', 'PLA', 'Black', '#262626', 1000, [[1, 19.99, 'Sample Printing', 200, 'Filament Row 1 > Section 1'], [2, 17.99, 'Sample Printing', 20, 'Filament Row 1 > Section 1']]],
+            ['Sample Filament', 'PLA', 'White', '#ffffff', null, [[1, 17.99, 'Sample Printing', 20, 'Filament Row 1 > Section 2']]],
+            ['Sample Filament', 'PETG', 'Orange', '#f97316', 500, [[1, 21.99, 'Sample Printing', 90, 'Filament Row 1 > Section 3']]],
+            ['Example Plastics', 'PLA', 'Blue', '#2563eb', null, [[1, 24.50, 'Sample Online', 40, 'Filament Row 2 > Section 1']]],
+            ['Example Plastics', 'TPU', 'Red', '#dc2626', null, [[1, null, null, null, null]]],
+        ];
+
+        foreach ($samples as [$brand, $material, $color, $hex, $minimum, $purchases]) {
+            $supply = Supply::factory()->filament($color)->for($category, 'category')->create([
+                'filament_brand_id' => FilamentBrand::query()->where('name', $brand)->sole()->id,
+                'filament_material_id' => FilamentMaterial::query()->where('name', $material)->sole()->id,
+                'color_hex' => $hex,
+                'minimum_stock' => $minimum,
+            ]);
+
+            foreach ($purchases as [$spools, $cost, $store, $daysAgo, $place]) {
+                $purchase = Purchase::factory()->for($supply)->create($this->purchase($spools, $cost, $store, $daysAgo, 1000));
+                $supply->placePurchase($purchase, $place === null ? null : $this->places([$place])->sole()->id);
+            }
+        }
+
+        $spoolOf = fn (string $name): Spool => Supply::query()->where('name', $name)->sole()->spools()->orderBy('id')->first();
+
+        // The oldest black one was used up, and the orange one is almost empty.
+        $black = $spoolOf('Sample Filament PLA Black');
+        $black->supply->useFromSpool($black, 640, 'Drawer boxes');
+        $black->supply->useFromSpool($black, 335.5, 'Cable clips');
+        $black->supply->finishSpool($black);
+
+        $orange = $spoolOf('Sample Filament PETG Orange');
+        $orange->supply->useFromSpool($orange, 710, 'Wall hooks');
+        $orange->supply->weighSpool($orange, 415, $orange->supply->filamentBrand->emptySpools()->where('name', 'Cardboard')->sole());
+
+        $blue = $spoolOf('Example Plastics PLA Blue');
+        $blue->supply->useFromSpool($blue, 128.4, 'Board brackets');
     }
 
     /**

@@ -2,6 +2,8 @@
 
 namespace App\Filament\Stock;
 
+use App\Filament\Resources\Spools\SpoolResource;
+use App\Models\Spool;
 use App\Models\StockChange;
 use App\Models\Supply;
 use App\Support\Money;
@@ -10,12 +12,14 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Livewire\Attributes\On;
 
 /**
- * Everything that went into and out of stock, with a button to take back a mistake.
+ * Everything that went into and out of the stock of a supply or a spool, with a button to take back a mistake.
  *
- * @method Supply getOwnerRecord()
+ * @method Supply|Spool getOwnerRecord()
  */
+#[On(StockActions::CHANGED)]
 class StockHistoryRelationManager extends RelationManager
 {
     protected static string $relationship = 'stockChanges';
@@ -26,7 +30,7 @@ class StockHistoryRelationManager extends RelationManager
     {
         return $table
             ->modelLabel('change')
-            ->modifyQueryUsing(fn ($query) => $query->with(['location.parent.parent', 'purchase.supply.purchases', 'user']))
+            ->modifyQueryUsing(fn ($query) => $query->with(['location.parent.parent', 'purchase.supply.purchases', 'user', 'spool']))
             ->defaultSort(fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'))
             ->columns([
                 TextColumn::make('created_at')
@@ -34,8 +38,13 @@ class StockHistoryRelationManager extends RelationManager
                     ->dateTime(),
                 TextColumn::make('type')
                     ->badge(),
+                TextColumn::make('spool_id')
+                    ->label('Spool')
+                    ->formatStateUsing(fn (StockChange $record) => $record->spool->number())
+                    ->url(fn (StockChange $record) => SpoolResource::getUrl('view', ['record' => $record->spool_id]))
+                    ->visible(fn () => $this->getOwnerRecord() instanceof Supply && $this->getOwnerRecord()->isFilament()),
                 TextColumn::make('quantity')
-                    ->formatStateUsing(fn (float $state) => ($state > 0 ? '+' : '').$this->getOwnerRecord()->unit->format($state)),
+                    ->formatStateUsing(fn (float $state) => ($state > 0 ? '+' : '').$this->supply()->unit->format($state)),
                 TextColumn::make('location')
                     ->state(fn (StockChange $record) => $record->location?->fullNameWithPosition())
                     ->placeholder('No location')
@@ -59,10 +68,17 @@ class StockHistoryRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalDescription('This takes back the change, with everything else that was saved in the same go.')
                     ->action(function (Action $action, StockChange $record) {
-                        StockActions::attempt($action, fn () => $this->getOwnerRecord()->undoStockChange($record));
+                        StockActions::attempt($action, fn () => $this->supply()->undoStockChange($record));
                         $this->dispatch(StockActions::CHANGED);
                     }),
             ])
             ->emptyStateHeading('Nothing went in or out yet');
+    }
+
+    private function supply(): Supply
+    {
+        $owner = $this->getOwnerRecord();
+
+        return $owner instanceof Spool ? $owner->supply : $owner;
     }
 }

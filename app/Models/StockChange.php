@@ -9,9 +9,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Some of a supply that went into a location, or out of it when the quantity is below 0.
- * HasStock makes these, so that they always add up. Don't create them in another way.
+ * HasStock and HasSpools make these, so that they always add up. Don't create them in another way.
  */
-#[Fillable(['location_id', 'purchase_id', 'type', 'quantity', 'reason', 'batch', 'user_id'])]
+#[Fillable(['location_id', 'purchase_id', 'spool_id', 'type', 'quantity', 'reason', 'batch', 'user_id'])]
 class StockChange extends Model
 {
     /** The reason of what a count changed, and of a move that made up for a changed purchase. */
@@ -46,6 +46,16 @@ class StockChange extends Model
     public function purchase(): BelongsTo
     {
         return $this->belongsTo(Purchase::class);
+    }
+
+    /**
+     * The spool, for filament.
+     *
+     * @return BelongsTo<Spool, $this>
+     */
+    public function spool(): BelongsTo
+    {
+        return $this->belongsTo(Spool::class);
     }
 
     /** @return BelongsTo<User, $this> */

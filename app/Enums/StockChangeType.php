@@ -9,6 +9,7 @@ use Filament\Support\Contracts\HasLabel;
 enum StockChangeType: string implements HasColor, HasLabel
 {
     case Purchase = 'purchase';
+    case Used = 'used';
     case Shrink = 'shrink';
     case Found = 'found';
     case Move = 'move';
@@ -17,6 +18,7 @@ enum StockChangeType: string implements HasColor, HasLabel
     {
         return match ($this) {
             self::Purchase => 'Purchase',
+            self::Used => 'Used',
             self::Shrink => 'Shrink',
             self::Found => 'Found',
             self::Move => 'Move',
@@ -27,6 +29,7 @@ enum StockChangeType: string implements HasColor, HasLabel
     {
         return match ($this) {
             self::Purchase => 'info',
+            self::Used => 'warning',
             self::Shrink => 'danger',
             self::Found => 'success',
             self::Move => 'gray',

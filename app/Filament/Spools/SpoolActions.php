@@ -1,0 +1,195 @@
+<?php
+
+namespace App\Filament\Spools;
+
+use App\Enums\Unit;
+use App\Exceptions\NotEnoughStock;
+use App\Filament\Locations\LocationField;
+use App\Filament\NumberField;
+use App\Filament\Resources\FilamentBrands\FilamentBrandResource;
+use App\Filament\Stock\StockActions;
+use App\Models\EmptySpool;
+use App\Models\Spool;
+use Closure;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
+use Livewire\Component;
+
+/** The buttons that change a spool. They work in the lists of spools, and on the page of one. */
+class SpoolActions
+{
+    /** The event of the Weigh button in the message that there isn't enough. WeighsInstead listens to it. */
+    public const WEIGH_INSTEAD = 'weigh-spool-instead';
+
+    /** How a dropdown says "no location", because an empty choice means that nothing was chosen. */
+    private const NO_LOCATION = 'none';
+
+    public static function logPrint(): Action
+    {
+        return self::make('logPrint', 'Log print', Heroicon::OutlinedPrinter)
+            ->schema(fn (Spool $record) => [
+                NumberField::make('grams', decimals: fn () => 2)
+                    ->label('Filament used')
+                    ->suffix(Unit::Grams->symbol())
+                    ->helperText("{$record->formattedLeft()} left.")
+                    ->rule('gt:0')
+                    ->autofocus()
+                    ->required(),
+                TextInput::make('reason')
+                    ->label('Print')
+                    ->placeholder('What you printed (optional)')
+                    ->trim()
+                    ->maxLength(255),
+            ])
+            ->action(function (Action $action, Component $livewire, Spool $record, array $data) {
+                try {
+                    $record->supply->useFromSpool($record, (float) $data['grams'], $data['reason'] ?? null);
+                } catch (NotEnoughStock $exception) {
+                    self::offerToWeigh($record, $exception->getMessage());
+                    $action->halt();
+                }
+
+                self::done($livewire, $record, 'Print logged');
+            });
+    }
+
+    public static function weigh(): Action
+    {
+        return self::make('weigh', 'Weigh', Heroicon::OutlinedScale)
+            ->modalDescription('Put the spool on a scale. Less than recorded is saved as Shrink, and more as Found.')
+            ->schema(fn (Spool $record) => [
+                Select::make('empty_spool_id')
+                    ->label('Empty spool')
+                    ->options(fn () => $record->supply->filamentBrand->emptySpools()->orderBy('name')->get()
+                        ->mapWithKeys(fn (EmptySpool $emptySpool) => [$emptySpool->id => $emptySpool->label()]))
+                    ->default(self::usualEmptySpool($record))
+                    ->noOptionsMessage('Use the + button to add what an empty spool of this brand weighs.')
+                    ->createOptionForm(FilamentBrandResource::emptySpoolFields())
+                    ->createOptionUsing(fn (array $data) => $record->supply->filamentBrand->emptySpools()->create($data)->id)
+                    ->createOptionModalHeading("New empty spool of {$record->supply->filamentBrand->name}")
+                    ->createOptionAction(fn (Action $action) => $action->label('New empty spool'))
+                    ->live()
+                    ->required(),
+                NumberField::make('weight', decimals: fn () => 2)
+                    ->label('Weight on the scale')
+                    ->suffix(Unit::Grams->symbol())
+                    ->live(debounce: 400)
+                    ->helperText(fn (Get $get) => self::explainWeight($record, $get('weight'), $get('empty_spool_id')))
+                    ->rule(fn (Get $get) => function (string $attribute, mixed $value, Closure $fail) use ($get) {
+                        $emptySpool = EmptySpool::query()->find($get('empty_spool_id'));
+
+                        if ($emptySpool !== null && (float) $value < $emptySpool->weight) {
+                            $fail("The empty spool alone weighs {$emptySpool->formattedWeight()}.");
+                        }
+                    })
+                    ->autofocus()
+                    ->required(),
+            ])
+            ->action(function (Component $livewire, Spool $record, array $data) {
+                $emptySpool = $record->supply->filamentBrand->emptySpools()->findOrFail($data['empty_spool_id']);
+                $difference = $record->supply->weighSpool($record, (float) $data['weight'], $emptySpool);
+
+                self::done($livewire, $record, 'Weight saved', match (true) {
+                    $difference < 0 => Unit::Grams->format(-$difference).' saved as Shrink.',
+                    $difference > 0 => Unit::Grams->format($difference).' added as found.',
+                    default => 'It matches what was recorded.',
+                });
+            });
+    }
+
+    public static function move(): Action
+    {
+        return self::make('move', 'Move', Heroicon::OutlinedArrowsRightLeft)
+            ->schema(fn (Spool $record) => [
+                Select::make('location')
+                    ->options(fn () => [self::NO_LOCATION => 'No location'] + LocationField::options()->all())
+                    ->default($record->location_id ?? self::NO_LOCATION)
+                    ->searchable()
+                    ->selectablePlaceholder(false)
+                    ->required(),
+            ])
+            ->action(function (Component $livewire, Spool $record, array $data) {
+                $record->supply->moveSpool($record, $data['location'] === self::NO_LOCATION ? null : (int) $data['location']);
+                self::done($livewire, $record, 'Spool moved');
+            });
+    }
+
+    public static function finish(): Action
+    {
+        return self::make('finish', 'Mark as empty', Heroicon::OutlinedCheckCircle)
+            ->visible(fn (Spool $record) => $record->left() > 0)
+            ->requiresConfirmation()
+            ->modalDescription(fn (Spool $record) => "The {$record->formattedLeft()} that is still recorded is saved as Shrink.")
+            ->action(function (Component $livewire, Spool $record) {
+                $record->supply->finishSpool($record);
+                self::done($livewire, $record, 'Spool marked as empty');
+            });
+    }
+
+    private static function make(string $name, string $label, Heroicon $icon): Action
+    {
+        return Action::make($name)
+            ->label($label)
+            ->icon($icon)
+            ->color('gray')
+            ->modalHeading(fn (Spool $record) => "{$label}: {$record->fullName()}")
+            ->modalSubmitActionLabel('Save')
+            ->modalWidth(Width::Large);
+    }
+
+    /** The one it was weighed with before, or else the one of the last weighed spool of this filament, or the only one of the brand. */
+    private static function usualEmptySpool(Spool $spool): ?int
+    {
+        $ofBrand = $spool->supply->filamentBrand->emptySpools()->pluck('id');
+
+        return collect([
+            $spool->empty_spool_id,
+            $spool->supply->spools()->whereNotNull('empty_spool_id')->latest('updated_at')->value('empty_spool_id'),
+            $ofBrand->count() === 1 ? $ofBrand->first() : null,
+        ])->first(fn (?int $id) => $ofBrand->contains($id));
+    }
+
+    /** Such as "820 g with the spool is 590 g of filament. Recorded: 610 g." */
+    private static function explainWeight(Spool $spool, mixed $weight, mixed $emptySpoolId): string
+    {
+        $recorded = "Recorded: {$spool->formattedLeft()} of filament.";
+        $emptySpool = EmptySpool::query()->find($emptySpoolId);
+
+        if (! is_numeric($weight) || $emptySpool === null || $weight < $emptySpool->weight) {
+            return $recorded;
+        }
+
+        return 'That is '.Unit::Grams->format(round($weight - $emptySpool->weight, 3))." without the spool. {$recorded}";
+    }
+
+    private static function offerToWeigh(Spool $spool, string $message): void
+    {
+        Notification::make()
+            ->danger()
+            ->title('Not saved')
+            ->body("{$message} If there is more, weigh it first.")
+            ->actions([
+                Action::make('weigh')
+                    ->button()
+                    ->dispatch(self::WEIGH_INSTEAD, ['spool' => $spool->id])
+                    ->close(),
+            ])
+            ->send();
+    }
+
+    private static function done(Component $livewire, Spool $spool, string $title, ?string $body = null): void
+    {
+        Notification::make()
+            ->success()
+            ->title($title)
+            ->body(trim("{$body} {$spool->fresh()->formattedLeft()} left."))
+            ->send();
+
+        $livewire->dispatch(StockActions::CHANGED);
+    }
+}

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Location;
 use App\Models\SiteSetting;
+use App\Models\Spool;
 use App\Models\Supply;
 use App\Models\Tool;
 use App\Models\User;
@@ -31,8 +32,9 @@ class SampleDataTest extends TestCase
             $this->assertSame($user->password, User::query()->where('username', 'pat')->sole()->password);
             $this->assertSame(4, User::count());
             $this->assertSame(5, Tool::count());
-            $this->assertSame(8, Supply::count());
-            $this->assertSame(['M2 x 12 hex socket head screw'], Supply::query()->low()->pluck('name')->all());
+            $this->assertSame(12, Supply::count());
+            $this->assertSame([7, 6], [Spool::count(), Spool::query()->notEmpty()->count()]);
+            $this->assertSame(['M2 x 12 hex socket head screw', 'Sample Filament PETG Orange'], Supply::query()->low()->orderBy('name')->pluck('name')->all());
             $this->assertNoDrawersOverlap();
         }
     }

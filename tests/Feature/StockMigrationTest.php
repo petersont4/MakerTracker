@@ -17,6 +17,8 @@ class StockMigrationTest extends TestCase
     public function test_everything_bought_before_is_in_stock(): void
     {
         $migration = require database_path('migrations/2026_12_27_100000_create_stock_changes_table.php');
+        // This one was added after it, and changes the same table.
+        $spools = require database_path('migrations/2026_12_27_200000_create_spools_table.php');
         [$bin, $other] = Location::factory()->bin()->count(2)->create();
         $one = Supply::factory()->hasAttached($bin)->create();
         $several = Supply::factory()->hasAttached($bin)->hasAttached($other)->create();
@@ -27,8 +29,10 @@ class StockMigrationTest extends TestCase
         }
         Purchase::factory()->forTool(Tool::factory()->create())->create();
 
+        $spools->down();
         $migration->down();
         $migration->up();
+        $spools->up();
 
         $this->assertSame(200.0, $one->fresh()->stockAt($bin->id));
         $this->assertSame(100.0, $several->fresh()->stockAt(null));
