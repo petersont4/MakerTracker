@@ -1,2 +1,95 @@
 # MakerTracker
-Makerspace Inventory tracker. 
+
+Inventory management for a makerspace: tools, supplies, where they are and what they are used for.
+
+**Working now:** logins, accounts and site settings. The inventory itself is being built. The
+[milestones](https://github.com/petersont4/MakerTracker/milestones) show what is planned.
+
+Built with [Laravel](https://laravel.com/docs) and
+[Filament](https://filamentphp.com/docs).
+
+## Run it on a server
+
+You need git and Docker with the Compose plugin, version 2.20 or newer.
+
+```sh
+git clone https://github.com/petersont4/MakerTracker.git
+cd MakerTracker
+cp docker/env.example .env
+```
+
+Edit `.env` and fill in `APP_KEY`, `APP_URL`, `APP_TIMEZONE` and `DB_PASSWORD`.
+The file explains each one. Then start it and create your first account:
+
+```sh
+docker compose up -d --build
+docker compose exec app php artisan app:create-account
+```
+
+Open the address you set as `APP_URL`. To update later, run `git pull` and
+`docker compose up -d --build`. Database changes are applied on start.
+
+The app itself serves plain HTTP. To reach it from the internet, put a reverse proxy that
+handles HTTPS in front of it, and set `TRUSTED_PROXIES`.
+
+The database lives in the `db-data` Docker volume. To back it up:
+
+```sh
+docker compose exec db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump --no-tablespaces -u "$MYSQL_USER" "$MYSQL_DATABASE"' > backup.sql
+```
+
+## A test site with sample data
+
+Set `APP_ENV=dev` in the `.env` of a site that is only for testing. The bottom of every page then
+shows "dev", and this command empties the database and fills it with sample data:
+
+```sh
+docker compose exec app php artisan app:reset-sample-data
+```
+
+Accounts are kept. With any other `APP_ENV` the command refuses to run.
+
+## Work on the code
+
+You need PHP 8.3 or newer and Composer. This uses a SQLite file, so there is no
+database to install.
+
+```sh
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+php artisan app:create-account
+php artisan serve
+```
+
+Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/pint`.
+
+## Where things are
+
+| Folder | What is in it |
+| --- | --- |
+| `app/Models` | The data: `User` (an account), `SiteSetting` |
+| `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
+| `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
+| `app/Enums/ColorScheme.php` | The colors to choose from. `resources/views/theme.blade.php` has the styles that go with them |
+| `app/Console/Commands` | Commands to run on the server |
+| `app/Support` | Small helpers, such as telling a test site from the real one |
+| `database/migrations` | The database tables |
+| `database/factories` | Make made-up records, for the tests and the sample data |
+| `database/seeders` | The sample data |
+| `tests` | The tests |
+
+Each new feature adds a factory for its records, and adds them to `SampleDataSeeder`.
+
+## Version numbers
+
+The version is at the bottom of every page once you are logged in. It has three numbers, such as 0.2.1:
+
+- A new feature raises the middle number and sets the last one to 0.
+- A fix raises the last number.
+- The first number stays 0 until the app is ready for everyday use, which becomes 1.0.0.
+
+The number is kept in `config/app.php`. Every pull request that changes the software raises it, as
+the last step before merging. When a new number reaches `main`, GitHub creates a
+[release](https://github.com/petersont4/MakerTracker/releases) with a list of the pull requests in it.
