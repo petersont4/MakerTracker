@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\Unit;
+use App\Models\Location;
 use App\Models\PackageType;
 use App\Models\Purchase;
 use App\Models\Supply;
@@ -10,6 +11,7 @@ use App\Models\SupplyCategory;
 use App\Models\Tool;
 use App\Models\User;
 use App\Support\Environment;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -28,6 +30,10 @@ class SampleDataSeeder extends Seeder
         }
 
         $this->accounts();
+        // The places come first, because the tools and supplies are kept in them.
+        $this->wallBoards();
+        $this->shelving();
+        $this->filamentRows();
         $this->tools();
         $this->supplies();
     }
@@ -49,6 +55,81 @@ class SampleDataSeeder extends Seeder
         }
     }
 
+    /** A board full of drawers, and one with tools on hooks. */
+    private function wallBoards(): void
+    {
+        [$yellow, $green, $orange, $red, $white, $black] = ['#facc15', '#4ade80', '#f97316', '#b91c1c', '#ffffff', '#262626'];
+
+        $drawers = Location::factory()->create(['name' => 'Drawer wall', 'color' => '#1d4ed8', 'grid_columns' => 24, 'grid_rows' => 18]);
+
+        // Each row of drawers: the grid row it starts on, the width and height of its drawers, and their labels and colors.
+        $rows = [
+            [3, 4, 2, ['Resistors' => $green, 'Capacitors' => $green, 'LEDs' => $orange, 'Diodes' => $orange, 'Transistors' => $green, 'Buttons' => $white]],
+            [5, 4, 2, ['ESP32' => $red, 'Arduino Nano' => $red, 'Sensors' => $white, 'Relays' => $green, 'Displays' => $green, 'Motors' => $orange]],
+            [7, 6, 3, ['Power Supplies' => $green, 'USB Cables' => $yellow, 'Heat Shrink' => $red, 'Zip Ties' => $yellow]],
+            [10, 4, 3, ['3 Pin JST Female' => $yellow, '3 Pin JST Male' => $yellow, 'Barrel Connectors' => $yellow, 'RJ45' => $yellow, 'Terminal Blocks' => $orange, 'Fuses' => $red]],
+            [13, 8, 2, ['Dupont Connectors' => $yellow, 'Wire Ferrules' => $yellow, 'Spade Connectors' => $white]],
+            [15, 6, 2, ['M2' => $black, 'M3' => $black, 'M4' => $black, 'M5' => $black]],
+        ];
+
+        foreach ($rows as [$row, $width, $height, $labels]) {
+            $column = 1;
+
+            foreach ($labels as $label => $color) {
+                Location::factory()->for($drawers, 'parent')->drawer($row, $column, $width, $height)->create(['name' => $label, 'color' => $color]);
+                $column += $width;
+            }
+        }
+
+        foreach (['M2', 'M3', 'M4'] as $size) {
+            $drawer = $drawers->children()->where('name', $size)->sole();
+            $drawer->update(['grid_columns' => 4, 'grid_rows' => 3]);
+
+            // The last spaces stay empty.
+            foreach (['6 Flat Head', '16 Hex Socket Head', ' Nut', ' Flat Washer', '5 Flat Head', '12 Hex Socket Head', ' Threaded Insert', ' Lock Washer', '4 Flat Head', '8 Hex Socket Head'] as $index => $part) {
+                Location::factory()->for($drawer, 'parent')->compartment(intdiv($index, 4) + 1, $index % 4 + 1)
+                    ->create(['name' => $size.(is_numeric($part[0]) ? '*' : '').$part]);
+            }
+        }
+
+        $tools = Location::factory()->create(['name' => 'Tool board', 'color' => '#1d4ed8', 'grid_columns' => 30, 'grid_rows' => 16]);
+
+        foreach (['Soldering Iron' => [2, 3], 'Calipers' => [2, 9], 'Tape Measure' => [2, 15], 'Multimeter' => [2, 22], 'Flush Cutters' => [9, 4], 'Wire Strippers' => [9, 10], 'Scissors' => [9, 16], 'Heat Gun' => [9, 23]] as $label => [$row, $column]) {
+            Location::factory()->for($tools, 'parent')->hook($row, $column)->create(['name' => $label, 'color' => $orange, 'width' => 3, 'height' => 3]);
+        }
+    }
+
+    private function shelving(): void
+    {
+        $units = [
+            'Shelving 1' => ['Shelf 1' => ['Batteries', 'Cameras'], 'Shelf 2' => ['Wire Spools', 'Extension Cords'], 'Shelf 3' => ['Paint']],
+            'Shelving 2' => ['Shelf 1' => ['Computer Tools', 'Power Adapters'], 'Shelf 2' => ['Craft Supplies'], 'Shelf 3' => []],
+        ];
+
+        foreach ($units as $unit => $shelves) {
+            $shelving = Location::factory()->shelving()->create(['name' => $unit]);
+
+            foreach ($shelves as $label => $bins) {
+                $shelf = Location::factory()->for($shelving, 'parent')->shelf()->create(['name' => $label]);
+
+                foreach ($bins as $bin) {
+                    Location::factory()->for($shelf, 'parent')->bin()->create(['name' => $bin]);
+                }
+            }
+        }
+    }
+
+    private function filamentRows(): void
+    {
+        foreach (['Filament Row 1', 'Filament Row 2'] as $name) {
+            $row = Location::factory()->filamentRow()->create(['name' => $name]);
+
+            foreach (range(1, 4) as $number) {
+                Location::factory()->for($row, 'parent')->filamentSection()->create(['name' => "Section {$number}"]);
+            }
+        }
+    }
+
     private function tools(): void
     {
         // Each purchase is how many, the cost of each, a store and how many days ago.
@@ -60,11 +141,20 @@ class SampleDataSeeder extends Seeder
             'Bench vise' => [[1, null, null, null]],
         ];
 
+        // The printer and the vise are on the workbench, which isn't a place yet.
+        $places = [
+            'Soldering iron' => ['Tool board > Soldering Iron'],
+            'Digital calipers' => ['Tool board > Calipers'],
+            'Flush cutters' => ['Tool board > Flush Cutters', 'Shelving 2 > Shelf 1 > Computer Tools'],
+        ];
+
         foreach ($samples as $name => $purchases) {
             $tool = Tool::factory()->create([
                 'name' => $name,
                 'notes' => $name === 'Bench vise' ? 'Came with the workbench, so the purchase details are not known.' : null,
             ]);
+
+            $tool->locations()->attach($this->places($places[$name] ?? []));
 
             foreach ($purchases as $purchase) {
                 Purchase::factory()->forTool($tool)->create($this->purchase(...$purchase));
@@ -98,17 +188,39 @@ class SampleDataSeeder extends Seeder
             ],
         ];
 
+        $places = [
+            'ESP32 development board' => ['Drawer wall > ESP32', 'Drawer wall > Arduino Nano'],
+            'Resistor 220 ohm' => ['Drawer wall > Resistors'],
+            'Resistor 10k ohm' => ['Drawer wall > Resistors'],
+            'Hookup wire 22 AWG, red' => ['Shelving 1 > Shelf 2 > Wire Spools'],
+            'PLA filament, black' => ['Filament Row 1 > Section 2', 'Filament Row 2 > Section 1'],
+            'M2 x 12 hex socket head screw' => ['Drawer wall > M2 > M2*12 Hex Socket Head'],
+            'M2 nut' => ['Drawer wall > M2 > M2 Nut', 'Drawer wall > M5'],
+        ];
+
         foreach ($samples as $category => $supplies) {
             $category = SupplyCategory::factory()->create(['name' => $category]);
 
             foreach ($supplies as $name => [$unit, $package, $purchases]) {
                 $supply = Supply::factory()->for($category, 'category')->create(['name' => $name, 'unit' => $unit, 'package_type_id' => PackageType::query()->where('name', $package)->value('id')]);
 
+                $supply->locations()->attach($this->places($places[$name] ?? []));
+
                 foreach ($purchases as $purchase) {
                     Purchase::factory()->for($supply)->create($this->purchase(...$purchase));
                 }
             }
         }
+    }
+
+    /**
+     * The places with these full names.
+     *
+     * @param  list<string>  $fullNames
+     */
+    private function places(array $fullNames): Collection
+    {
+        return Location::all()->filter(fn (Location $location) => in_array($location->fullName(), $fullNames, true));
     }
 
     /** @return array<string, mixed> */

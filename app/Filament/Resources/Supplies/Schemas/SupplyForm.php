@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Supplies\Schemas;
 
 use App\Enums\Unit;
+use App\Filament\Locations\LocationField;
 use App\Filament\Purchases\FirstPurchaseSection;
 use App\Filament\Resources\PackageTypes\PackageTypeResource;
 use App\Filament\Resources\SupplyCategories\SupplyCategoryResource;
@@ -42,7 +43,7 @@ class SupplyForm
                             ->createOptionAction(fn (Action $action) => $action->label('New category'))
                             ->columnSpanFull(),
                         Select::make('unit')
-                            ->label('Counted in')
+                            ->label('Unit')
                             ->options(Unit::class)
                             ->default(Unit::Pieces)
                             ->selectablePlaceholder(false)
@@ -52,8 +53,8 @@ class SupplyForm
                                 ? 'Changing this keeps the numbers in its purchases as they are.'
                                 : null),
                         Select::make('package_type_id')
-                            ->label('Bought in')
-                            ->placeholder('Nothing, it is bought loose')
+                            ->label('Package type')
+                            ->placeholder('None')
                             ->relationship('packageType', 'name')
                             ->searchable()
                             ->preload()
@@ -61,6 +62,7 @@ class SupplyForm
                             ->createOptionForm([PackageTypeResource::nameField()])
                             ->createOptionModalHeading('New package type')
                             ->createOptionAction(fn (Action $action) => $action->label('New package type')),
+                        LocationField::make(),
                         Textarea::make('notes')
                             ->autosize()
                             ->maxLength(5000)

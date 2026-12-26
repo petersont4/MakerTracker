@@ -41,10 +41,10 @@ class PurchasesRelationManager extends RelationManager
                 TextColumn::make('purchased_on')
                     ->label('Date')
                     ->date()
-                    ->placeholder('Not known')
+                    ->placeholder('Unknown')
                     ->sortable(),
                 TextColumn::make('store')
-                    ->placeholder('Not known')
+                    ->placeholder('Unknown')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('order_number')
@@ -57,12 +57,12 @@ class PurchasesRelationManager extends RelationManager
                 TextColumn::make('package_cost')
                     ->label(fn () => 'Cost per '.($this->package() ?? $this->unit()->singular()))
                     ->formatStateUsing(fn (float $state) => Money::perUnit($state))
-                    ->placeholder('Not known')
+                    ->placeholder('Unknown')
                     ->sortable(),
                 TextColumn::make('unit_cost')
                     ->label(fn () => 'Cost per '.$this->unit()->singular())
                     ->state(fn (Purchase $record) => $record->unitCost() === null ? null : Money::perUnit($record->unitCost()))
-                    ->placeholder('Not known')
+                    ->placeholder('Unknown')
                     // Without packages, it is the same as the column before it.
                     ->visible(fn () => $this->package() !== null),
             ])

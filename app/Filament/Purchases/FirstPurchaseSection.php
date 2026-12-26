@@ -27,7 +27,7 @@ class FirstPurchaseSection
             ->columnSpanFull()
             ->schema([
                 Toggle::make('has_purchase')
-                    ->label('Add a purchase now')
+                    ->label('Add purchase')
                     ->default(true)
                     ->live(),
                 Group::make()

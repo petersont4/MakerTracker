@@ -44,6 +44,7 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => SiteSetting::current()->color_scheme->shades(),
             ]))
             ->renderHook(PanelsRenderHook::STYLES_AFTER, fn () => view('theme'))
+            ->renderHook(PanelsRenderHook::STYLES_AFTER, fn () => view('location-styles'))
             ->renderHook(PanelsRenderHook::FOOTER, fn () => view('footer'))
             ->navigationGroups([
                 NavigationGroup::make('Inventory'),

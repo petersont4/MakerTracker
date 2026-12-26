@@ -15,7 +15,7 @@ class PurchaseColumns
     public static function quantity(): TextColumn
     {
         return TextColumn::make('purchases_sum_quantity')
-            ->label('Total bought')
+            ->label('Total purchased')
             ->sum('purchases', 'quantity')
             ->formatStateUsing(fn (Tool|Supply $record, $state) => $record->purchaseUnit()->format((float) $state))
             ->placeholder('None')
@@ -25,11 +25,11 @@ class PurchaseColumns
     public static function stores(): TextColumn
     {
         return TextColumn::make('purchases.store')
-            ->label('Where purchased')
+            ->label('Store')
             ->distinctList()
             ->limitList(3)
             ->wrap()
-            ->placeholder('Not known')
+            ->placeholder('Unknown')
             ->searchable()
             ->visibleFrom('md');
     }
@@ -40,7 +40,7 @@ class PurchaseColumns
             ->label('Last purchase')
             ->max('purchases', 'purchased_on')
             ->date()
-            ->placeholder('Not known')
+            ->placeholder('Unknown')
             ->sortable()
             ->visibleFrom('md');
     }
@@ -48,10 +48,10 @@ class PurchaseColumns
     public static function cost(): TextColumn
     {
         return TextColumn::make('purchases_sum_total_cost')
-            ->label('Total spent')
+            ->label('Total cost')
             ->sum('purchases', 'total_cost')
             ->money('USD')
-            ->placeholder('Not known')
+            ->placeholder('Unknown')
             ->sortable()
             ->visibleFrom('sm');
     }
@@ -59,7 +59,7 @@ class PurchaseColumns
     public static function storeFilter(): SelectFilter
     {
         return SelectFilter::make('store')
-            ->label('Where purchased')
+            ->label('Store')
             ->options(fn () => Purchase::query()->whereNotNull('store')->distinct()->orderBy('store')->pluck('store', 'store'))
             ->searchable()
             ->query(fn (Builder $query, array $data) => $query->when(

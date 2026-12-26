@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Tools\Schemas;
 
 use App\Enums\Unit;
+use App\Filament\Locations\LocationField;
 use App\Filament\Purchases\FirstPurchaseSection;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -22,6 +23,7 @@ class ToolForm
                             ->required()
                             ->trim()
                             ->maxLength(255),
+                        LocationField::make(),
                         Textarea::make('notes')
                             ->autosize()
                             ->maxLength(5000),

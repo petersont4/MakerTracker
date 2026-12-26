@@ -12,7 +12,7 @@ class ManagePackageTypes extends ManageRecords
 
     protected static ?string $title = 'Package types';
 
-    protected ?string $subheading = 'The choices for "Bought in" on a supply.';
+    protected ?string $subheading = 'The package types to choose from on a supply.';
 
     protected function getHeaderActions(): array
     {

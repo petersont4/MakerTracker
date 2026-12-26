@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Location;
 use App\Models\SiteSetting;
 use App\Models\Supply;
 use App\Models\Tool;
@@ -31,6 +32,21 @@ class SampleDataTest extends TestCase
             $this->assertSame(4, User::count());
             $this->assertSame(5, Tool::count());
             $this->assertSame(8, Supply::count());
+            $this->assertNoDrawersOverlap();
+        }
+    }
+
+    /** The form refuses these, so sample data shouldn't have them either. */
+    private function assertNoDrawersOverlap(): void
+    {
+        $this->assertGreaterThan(50, Location::count());
+
+        foreach (Location::with('parent.children')->whereNotNull('row')->get() as $location) {
+            $rectangle = [$location->row, $location->column, $location->width, $location->height];
+
+            $this->assertCount(1, $location->parent->children->filter->covers(...$rectangle), $location->fullName());
+            $this->assertLessThanOrEqual($location->parent->grid_columns + 1, $location->column + $location->width);
+            $this->assertLessThanOrEqual($location->parent->grid_rows + 1, $location->row + $location->height);
         }
     }
 

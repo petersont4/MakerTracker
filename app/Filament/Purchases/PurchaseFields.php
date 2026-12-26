@@ -27,7 +27,7 @@ class PurchaseFields
     {
         return [
             self::number('packages', decimals: fn () => $package() === null && ! $unit()->isWhole() ? 3 : 0)
-                ->label(fn () => $package() === null ? 'Quantity' : 'How many '.Str::plural($package()))
+                ->label(fn () => $package() === null ? 'Quantity' : 'Quantity ('.Str::plural($package()).')')
                 ->suffix(fn () => $package() === null ? $unit()->symbol() : null)
                 ->rule('gt:0')
                 ->required(),
@@ -50,7 +50,7 @@ class PurchaseFields
                 ->visible(fn (?Model $record) => $package() !== null || ($record instanceof Purchase && $record->package_size != 1))
                 ->columnSpanFull(),
             ReusableTextSelect::make('store', fn () => Purchase::query()->whereNotNull('store')->distinct()->pluck('store'), 'store')
-                ->label('Where purchased'),
+                ->label('Store'),
             DatePicker::make('purchased_on')
                 ->label('Date')
                 ->default(fn () => today())

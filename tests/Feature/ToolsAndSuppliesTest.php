@@ -137,7 +137,7 @@ class ToolsAndSuppliesTest extends TestCase
         Livewire::test(CreateSupply::class)
             ->fillForm(['name' => 'Black PLA', 'unit' => Unit::Grams->value, 'package_type_id' => $this->packageType('spool')->id])
             ->fillForm(['purchase' => ['packages' => 1.5, 'package_cost' => 19.99]])
-            ->assertSee('How many spools')
+            ->assertSee('Quantity (spools)')
             ->assertSee('Cost per spool')
             ->assertSee('Weight per spool')
             ->call('create')

@@ -5,7 +5,8 @@ RUN install-php-extensions intl opcache pcntl pdo_mysql zip
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && printf 'upload_max_filesize = 12M\npost_max_size = 14M\n' > "$PHP_INI_DIR/conf.d/uploads.ini"
 
 WORKDIR /app
 

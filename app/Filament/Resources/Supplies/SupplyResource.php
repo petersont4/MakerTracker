@@ -14,6 +14,8 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class SupplyResource extends Resource
@@ -32,6 +34,17 @@ class SupplyResource extends Resource
     public static function getGloballySearchableAttributes(): array
     {
         return ['name', 'purchases.order_number'];
+    }
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()->with('locations.parent.parent');
+    }
+
+    /** @param  Supply  $record */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        return ['Locations' => $record->locationNames()->implode(', ') ?: 'None'];
     }
 
     public static function form(Schema $schema): Schema
