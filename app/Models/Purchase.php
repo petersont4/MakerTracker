@@ -9,14 +9,22 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One time that a tool or a supply was bought. The cost is for the whole quantity.
- * The store, date and cost are null when they aren't known.
+ * One time that a tool or a supply was bought: how many packages, how much is in each
+ * one and what each one cost. Something bought loose, such as a tool, has a package size of 1.
+ * The cost, store, order number and date are null when they aren't known.
+ *
+ * The database fills in quantity (everything in all packages) and total_cost.
  */
-#[Fillable(['quantity', 'cost', 'store', 'purchased_on'])]
+#[Fillable(['packages', 'package_size', 'package_cost', 'store', 'order_number', 'purchased_on'])]
 class Purchase extends Model
 {
     /** @use HasFactory<PurchaseFactory> */
     use HasFactory;
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'package_size' => 1,
+    ];
 
     /**
      * @return array<string, string>
@@ -24,8 +32,11 @@ class Purchase extends Model
     protected function casts(): array
     {
         return [
+            'packages' => 'float',
+            'package_size' => 'float',
+            'package_cost' => 'float',
             'quantity' => 'float',
-            'cost' => 'decimal:2',
+            'total_cost' => 'decimal:2',
             'purchased_on' => 'date',
         ];
     }
@@ -45,6 +56,6 @@ class Purchase extends Model
     /** What one piece, foot, gram and so on cost, not rounded. Null when the cost isn't known. */
     public function unitCost(): ?float
     {
-        return $this->cost === null ? null : (float) $this->cost / $this->quantity;
+        return $this->package_cost === null ? null : $this->package_cost / $this->package_size;
     }
 }

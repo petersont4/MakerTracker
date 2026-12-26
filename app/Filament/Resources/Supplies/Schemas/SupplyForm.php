@@ -5,6 +5,8 @@ namespace App\Filament\Resources\Supplies\Schemas;
 use App\Enums\Unit;
 use App\Filament\Purchases\FirstPurchaseSection;
 use App\Filament\Resources\SupplyCategories\SupplyCategoryResource;
+use App\Filament\ReusableTextSelect;
+use App\Models\Supply;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -12,6 +14,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Str;
 
 class SupplyForm
 {
@@ -37,7 +40,8 @@ class SupplyForm
                             ->preload()
                             ->createOptionForm([SupplyCategoryResource::nameField()])
                             ->createOptionModalHeading('New category')
-                            ->createOptionAction(fn (Action $action) => $action->label('New category')),
+                            ->createOptionAction(fn (Action $action) => $action->label('New category'))
+                            ->columnSpanFull(),
                         Select::make('unit')
                             ->label('Counted in')
                             ->options(Unit::class)
@@ -48,12 +52,20 @@ class SupplyForm
                             ->helperText(fn (string $operation) => $operation === 'edit'
                                 ? 'Changing this keeps the numbers in its purchases as they are.'
                                 : null),
+                        ReusableTextSelect::make('package', fn () => Supply::query()->whereNotNull('package')->distinct()->pluck('package')
+                            ->merge(['bottle', 'box', 'pack', 'roll', 'spool']), 'package', maxLength: 50)
+                            ->label('Bought in')
+                            ->placeholder('Nothing, it is bought loose')
+                            ->live(),
                         Textarea::make('notes')
                             ->autosize()
                             ->maxLength(5000)
                             ->columnSpanFull(),
                     ]),
-                FirstPurchaseSection::make(fn (Get $get) => self::unit($get('unit'))),
+                FirstPurchaseSection::make(
+                    fn (Get $get) => self::unit($get('unit')),
+                    fn (Get $get) => filled($get('package')) ? Str::lower(trim($get('package'))) : null,
+                ),
             ]);
     }
 

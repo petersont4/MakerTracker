@@ -17,4 +17,10 @@ trait HasPurchases
 
     /** What its purchases are counted in. */
     abstract public function purchaseUnit(): Unit;
+
+    /** What it is bought in, such as "spool". Null when it is bought by the piece, foot and so on. */
+    public function purchasePackage(): ?string
+    {
+        return null;
+    }
 }

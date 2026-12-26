@@ -14,6 +14,8 @@ class SuppliesTable
         // No Edit button: a row opens the edit page.
         return $table
             ->defaultSort('name')
+            ->searchable(['purchases.order_number'])
+            ->searchPlaceholder('Name, store or order number')
             ->columns([
                 TextColumn::make('name')
                     ->searchable()

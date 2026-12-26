@@ -26,7 +26,7 @@ class ToolForm
                             ->autosize()
                             ->maxLength(5000),
                     ]),
-                FirstPurchaseSection::make(fn () => Unit::Pieces),
+                FirstPurchaseSection::make(fn () => Unit::Pieces, fn () => null),
             ]);
     }
 }

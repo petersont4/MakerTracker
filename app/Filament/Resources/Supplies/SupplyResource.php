@@ -28,6 +28,12 @@ class SupplyResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    /** The search at the top of every page finds everything from one order, tools and supplies together. */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'purchases.order_number'];
+    }
+
     public static function form(Schema $schema): Schema
     {
         return SupplyForm::configure($schema);

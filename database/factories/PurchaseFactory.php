@@ -19,8 +19,8 @@ class PurchaseFactory extends Factory
     {
         return [
             'supply_id' => Supply::factory(),
-            'quantity' => fake()->numberBetween(1, 100),
-            'cost' => fake()->randomFloat(2, 1, 100),
+            'packages' => fake()->numberBetween(1, 100),
+            'package_cost' => fake()->randomFloat(2, 1, 100),
             'store' => fake()->company(),
             'purchased_on' => fake()->dateTimeBetween('-2 years')->format('Y-m-d'),
         ];

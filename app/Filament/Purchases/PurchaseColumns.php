@@ -47,9 +47,9 @@ class PurchaseColumns
 
     public static function cost(): TextColumn
     {
-        return TextColumn::make('purchases_sum_cost')
-            ->label('Total cost')
-            ->sum('purchases', 'cost')
+        return TextColumn::make('purchases_sum_total_cost')
+            ->label('Total spent')
+            ->sum('purchases', 'total_cost')
             ->money('USD')
             ->placeholder('Not known')
             ->sortable()

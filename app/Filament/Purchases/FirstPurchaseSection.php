@@ -15,8 +15,11 @@ use Filament\Schemas\Components\Utilities\Get;
  */
 class FirstPurchaseSection
 {
-    /** @param  Closure(Get): Unit  $unit */
-    public static function make(Closure $unit): Section
+    /**
+     * @param  Closure(Get): Unit  $unit
+     * @param  Closure(Get): ?string  $package
+     */
+    public static function make(Closure $unit, Closure $package): Section
     {
         return Section::make('First purchase')
             ->description('You can add more purchases after saving.')
@@ -31,7 +34,7 @@ class FirstPurchaseSection
                     ->statePath('purchase')
                     ->columns(2)
                     ->visible(fn (Get $get) => (bool) $get('has_purchase'))
-                    ->schema(fn (Get $get) => PurchaseFields::make(fn () => $unit($get))),
+                    ->schema(fn (Get $get) => PurchaseFields::make(fn () => $unit($get), fn () => $package($get))),
             ]);
     }
 }
