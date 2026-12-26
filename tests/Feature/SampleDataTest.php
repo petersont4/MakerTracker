@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Location;
 use App\Models\SiteSetting;
+use App\Models\Supply;
+use App\Models\Tool;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -28,6 +30,8 @@ class SampleDataTest extends TestCase
             $this->assertSame(0, SiteSetting::count());
             $this->assertSame($user->password, User::query()->where('username', 'pat')->sole()->password);
             $this->assertSame(4, User::count());
+            $this->assertSame(5, Tool::count());
+            $this->assertSame(8, Supply::count());
             $this->assertNoDrawersOverlap();
         }
     }

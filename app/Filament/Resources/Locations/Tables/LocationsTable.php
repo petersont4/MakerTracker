@@ -19,10 +19,10 @@ class LocationsTable
         return $table
             ->modifyQueryUsing(fn (Builder $query, HasTable $livewire) => self::query($query, $livewire))
             ->defaultSort('name')
-            ->searchPlaceholder('Search every place')
+            ->searchPlaceholder('Search all locations')
             ->columns([
                 TextColumn::make('name')
-                    ->label('Label')
+                    ->label('Name')
                     ->state(fn (Location $record) => $record->label())
                     ->description(fn (Location $record) => $record->parent ? 'In '.$record->parent->fullName() : null)
                     ->searchable()
@@ -35,7 +35,7 @@ class LocationsTable
                     ->state(fn (Location $record) => $record->name === null ? null : $record->position())
                     ->visibleFrom('md'),
                 TextColumn::make('children_count')
-                    ->label('Places inside')
+                    ->label('Locations inside')
                     ->counts('children')
                     ->visibleFrom('md'),
                 ImageColumn::make('photo')
@@ -47,7 +47,7 @@ class LocationsTable
                 SelectFilter::make('type')
                     ->options(LocationType::class),
             ])
-            ->emptyStateHeading('Nothing here')
+            ->emptyStateHeading('No locations')
             ->emptyStateDescription('Add a wall board, shelving or a filament row to start.');
     }
 

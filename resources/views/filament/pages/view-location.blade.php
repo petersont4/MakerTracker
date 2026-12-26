@@ -1,25 +1,25 @@
 @php
     use App\Enums\LocationType;
     use App\Filament\Resources\Locations\LocationResource;
+    use App\Filament\Resources\Supplies\SupplyResource;
+    use App\Filament\Resources\Tools\ToolResource;
+    use App\Models\Tool;
 
     $location = $this->getRecord();
-
-    // A shelf without a photo of its own shows the one of its shelving.
-    $withPhoto = collect([$location])->concat($location->ancestors())->first(fn ($place) => $place->photo !== null);
 @endphp
 
 <x-filament-panels::page>
     @if ($location->hasGrid())
         <x-filament::section>
             <x-slot name="heading">{{ $location->type === LocationType::Board ? 'Map' : 'Compartments' }}</x-slot>
-            <x-slot name="description">Click an empty space to add something there, or something on the map to open it.</x-slot>
+            <x-slot name="description">Click an empty space to add something, or an item on the map to open it.</x-slot>
             <x-grid-map :location="$location" :can-add="true" />
         </x-filament::section>
     @elseif ($location->type === LocationType::Drawer)
         <p class="app-note">This drawer has no compartments. To divide it, choose Edit and fill in how many columns and rows it has.</p>
     @elseif (LocationType::inside($location->type) !== [])
         <x-filament::section>
-            <x-slot name="heading">What is inside</x-slot>
+            <x-slot name="heading">{{ Str::plural(LocationType::inside($location->type)[0]->getLabel()) }}</x-slot>
             <div class="app-places">
                 @forelse ($location->sortedChildren() as $child)
                     <a class="app-place" href="{{ LocationResource::getUrl('view', ['record' => $child]) }}" wire:key="place-{{ $child->id }}">
@@ -40,22 +40,22 @@
         </x-filament::section>
     @endif
 
-    {{-- From the inside out: a compartment in its drawer, then the drawer on the wall. --}}
-    @php($inside = $location)
-    @foreach ($location->ancestors() as $ancestor)
-        @if ($ancestor->hasGrid())
-            <x-filament::section>
-                <x-slot name="heading">Where it is {{ $ancestor->type === LocationType::Board ? 'on' : 'in' }} {{ $ancestor->label() }}</x-slot>
-                <x-grid-map :location="$ancestor" :highlighted="[$inside->id]" />
-            </x-filament::section>
-        @endif
-        @php($inside = $ancestor)
-    @endforeach
-
-    @if ($withPhoto)
+    @php($items = $location->tools->concat($location->supplies)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE))
+    @if ($items->isNotEmpty())
         <x-filament::section>
-            <x-slot name="heading">Photo{{ $withPhoto->is($location) ? '' : " of {$withPhoto->label()}" }}</x-slot>
-            <img class="app-photo" src="{{ $withPhoto->photoUrl() }}" alt="{{ $withPhoto->label() }}">
+            <x-slot name="heading">Tools and supplies</x-slot>
+            <div class="app-places">
+                @foreach ($items as $item)
+                    <a class="app-place" href="{{ $item instanceof Tool ? ToolResource::getUrl('edit', ['record' => $item]) : SupplyResource::getUrl('edit', ['record' => $item]) }}">
+                        <div>
+                            <strong>{{ $item->name }}</strong>
+                            <p class="app-note">{{ $item instanceof Tool ? 'Tool' : 'Supply' }}</p>
+                        </div>
+                    </a>
+                @endforeach
+            </div>
         </x-filament::section>
     @endif
+
+    <x-location-on-map :location="$location" />
 </x-filament-panels::page>

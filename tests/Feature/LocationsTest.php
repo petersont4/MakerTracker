@@ -6,13 +6,23 @@ use App\Enums\LocationType;
 use App\Filament\Pages\WallMap;
 use App\Filament\Resources\Locations\Pages\ListLocations;
 use App\Filament\Resources\Locations\Pages\ViewLocation;
+use App\Filament\Resources\Supplies\Pages\CreateSupply;
+use App\Filament\Resources\Supplies\Pages\EditSupply;
+use App\Filament\Resources\Supplies\Pages\ListSupplies;
+use App\Filament\Resources\Supplies\SupplyResource;
+use App\Filament\Resources\Tools\Pages\CreateTool;
+use App\Filament\Resources\Tools\Pages\EditTool;
+use App\Filament\Resources\Tools\Pages\ListTools;
 use App\Models\Location;
+use App\Models\Supply;
+use App\Models\Tool;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class LocationsTest extends TestCase
@@ -173,7 +183,7 @@ class LocationsTest extends TestCase
         $this->assertStringEndsWith(' > M2 > M2 Nut', $compartment->fullName());
 
         // Its page shows it in the drawer, and the drawer on the board.
-        $this->get("/locations/{$compartment->id}")->assertOk()->assertSee('Where it is in M2')->assertSee("Where it is on {$drawer->parent->name}");
+        $this->get("/locations/{$compartment->id}")->assertOk()->assertSee('Location in M2')->assertSee("Location on {$drawer->parent->name}");
     }
 
     public function test_a_grid_cannot_get_smaller_than_what_is_on_it(): void
@@ -247,7 +257,7 @@ class LocationsTest extends TestCase
             ->assertSee($bin->fullName());
 
         $page->set('find', 'fuses')->assertViewHas('highlighted', [$other->id]);
-        $page->set('find', 'nothing like this')->assertSee('No place has this in its label.');
+        $page->set('find', 'nothing like this')->assertSee('Nothing found with this name.');
     }
 
     public function test_strangers_are_sent_to_the_login_page(): void
@@ -258,5 +268,66 @@ class LocationsTest extends TestCase
         foreach (['/wall-map', '/locations', "/locations/{$board->id}"] as $page) {
             $this->get($page)->assertRedirect('/login');
         }
+    }
+
+    /** @return array<string, array{class-string<Tool|Supply>, class-string, class-string, class-string}> */
+    public static function items(): array
+    {
+        return [
+            'a tool' => [Tool::class, CreateTool::class, EditTool::class, ListTools::class],
+            'a supply' => [Supply::class, CreateSupply::class, EditSupply::class, ListSupplies::class],
+        ];
+    }
+
+    #[DataProvider('items')]
+    public function test_the_place_of_an_item_is_chosen_and_shown(string $model, string $createPage, string $editPage, string $listPage): void
+    {
+        $compartment = Location::factory()->compartment()->create(['name' => 'M2 Nut']);
+        $drawer = $compartment->parent;
+        $bin = Location::factory()->bin()->create(['name' => 'Batteries']);
+
+        // The map shows as soon as a place is chosen, before saving.
+        Livewire::test($createPage)
+            ->assertDontSee('Location on')
+            ->fillForm(['name' => 'Hex nut', 'has_purchase' => false, 'location_id' => $compartment->id])
+            ->assertSee("Location on {$drawer->parent->name}")
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $item = $model::sole();
+        $this->assertTrue($item->location->is($compartment));
+        Livewire::test($listPage)->assertSee($drawer->fullName())->searchTable('M2 Nut')->assertCanSeeTableRecords([$item]);
+        $this->get("/locations/{$compartment->id}")->assertSee('Hex nut');
+        Livewire::test(WallMap::class)->set('find', 'hex')->assertViewHas('highlighted', [$drawer->id])->assertSee('Hex nut');
+
+        Livewire::test($editPage, ['record' => $item->id])
+            ->fillForm(['location_id' => $bin->id])
+            ->assertDontSee('Location on')
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertTrue($item->fresh()->location->is($bin));
+    }
+
+    public function test_deleting_a_place_keeps_what_was_in_it(): void
+    {
+        $bin = Location::factory()->bin()->create();
+        $tool = Tool::factory()->for($bin, 'location')->create();
+        $supply = Supply::factory()->for($bin, 'location')->create();
+
+        $this->page($bin->parent)
+            ->mountAction('delete')
+            ->assertMountedActionModalSee('The location inside it is deleted too. 2 tools and supplies stored there stay, without a location.')
+            ->callMountedAction();
+
+        $this->assertNull($tool->fresh()->location_id);
+        $this->assertNull($supply->fresh()->location_id);
+    }
+
+    public function test_the_search_box_at_the_top_says_where_something_is(): void
+    {
+        $bin = Location::factory()->bin()->create();
+        Supply::factory()->for($bin, 'location')->create(['name' => 'Coin cell']);
+
+        $this->assertSame(['Location' => $bin->fullName()], SupplyResource::getGlobalSearchResults('coin')->sole()->details);
     }
 }

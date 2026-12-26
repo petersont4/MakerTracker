@@ -78,6 +78,18 @@ class Location extends Model
         return $this->hasMany(self::class, 'parent_id');
     }
 
+    /** @return HasMany<Tool, $this> */
+    public function tools(): HasMany
+    {
+        return $this->hasMany(Tool::class);
+    }
+
+    /** @return HasMany<Supply, $this> */
+    public function supplies(): HasMany
+    {
+        return $this->hasMany(Supply::class);
+    }
+
     /**
      * What is inside it, in the order it is seen: by position on a grid, and otherwise by name.
      *
@@ -124,6 +136,19 @@ class Location extends Model
         }
 
         return $ancestors;
+    }
+
+    /** The full name with the position, to tell drawers with the same label apart. */
+    public function fullNameWithPosition(): string
+    {
+        return $this->fullName().($this->name !== null && $this->type->isOnGrid() ? " ({$this->position()})" : '');
+    }
+
+    /** How many tools and supplies are kept in it, and in everything inside it. */
+    public function countItems(): int
+    {
+        return $this->tools()->count() + $this->supplies()->count()
+            + $this->children->sum(fn (self $child) => $child->countItems());
     }
 
     /** How many places are inside it, on every level. */

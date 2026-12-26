@@ -75,17 +75,21 @@ class ViewLocation extends ViewRecord
             EditAction::make()
                 ->after(fn () => $this->getRecord()->unsetRelations()),
             DeleteAction::make()
-                ->modalDescription(function () {
-                    $inside = $this->getRecord()->countInside();
-
-                    return match ($inside) {
-                        0 => 'This can\'t be undone.',
-                        1 => 'The place inside it is deleted too. This can\'t be undone.',
-                        default => "The {$inside} places inside it are deleted too. This can't be undone.",
-                    };
-                })
+                ->modalDescription(fn () => $this->deletingWarning())
                 ->successRedirectUrl($afterDeleting),
         ];
+    }
+
+    private function deletingWarning(): string
+    {
+        $places = $this->getRecord()->countInside();
+        $items = $this->getRecord()->countItems();
+
+        return implode(' ', array_filter([
+            $places === 0 ? null : ($places === 1 ? 'The location inside it is deleted too.' : "The {$places} locations inside it are deleted too."),
+            $items === 0 ? null : ($items === 1 ? '1 tool or supply stored there stays, without a location.' : "{$items} tools and supplies stored there stay, without a location."),
+            'You can\'t undo this.',
+        ]));
     }
 
     /** Adds something inside this place. Clicking an empty space on the map opens it too, with the row and column. */
@@ -115,6 +119,6 @@ class ViewLocation extends ViewRecord
     {
         $types = LocationType::inside($this->getRecord()->type);
 
-        return count($types) === 1 ? 'Add a '.lcfirst($types[0]->getLabel()) : 'Add to this board';
+        return count($types) === 1 ? 'Add '.lcfirst($types[0]->getLabel()) : 'Add drawer or hook';
     }
 }

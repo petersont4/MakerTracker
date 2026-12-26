@@ -3,16 +3,21 @@
 namespace App\Filament\Pages;
 
 use App\Enums\LocationType;
+use App\Filament\Resources\Locations\LocationResource;
+use App\Filament\Resources\Supplies\SupplyResource;
+use App\Filament\Resources\Tools\ToolResource;
 use App\Models\Location;
+use App\Models\Supply;
+use App\Models\Tool;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Url;
 use UnitEnum;
 
-/** Every board as it hangs on the wall. Searching highlights the places that match. */
+/** Every board as it hangs on the wall. Searching highlights where the places, tools and supplies that match are. */
 class WallMap extends Page
 {
     protected static ?string $title = 'Wall map';
@@ -42,28 +47,52 @@ class WallMap extends Page
         return [
             'boards' => $boards,
             'matches' => $matches,
-            // A compartment isn't on the map itself, so the drawer it is in is highlighted.
-            'highlighted' => $matches
-                ->map(fn (Location $match) => $match->type === LocationType::Compartment ? $match->parent_id : $match->id)
-                ->all(),
+            'highlighted' => $matches->pluck('spot')->filter()->unique()->values()->all(),
         ];
     }
 
-    /** @return Collection<int, Location> */
+    /**
+     * The places, tools and supplies with the searched text in their name.
+     *
+     * @return Collection<int, array{name: string, url: string, details: ?string, spot: ?int}>
+     */
     private function matches(): Collection
     {
         $find = trim($this->find);
 
         if ($find === '') {
-            return new Collection;
+            return collect();
         }
 
-        return Location::query()
-            ->whereNotNull('name')
-            ->with('parent.parent')
-            ->get()
-            ->filter(fn (Location $location) => Str::contains($location->name, $find, ignoreCase: true))
-            ->sortBy(fn (Location $location) => $location->fullName(), SORT_NATURAL | SORT_FLAG_CASE)
-            ->values();
+        $isMatch = fn (Location|Tool|Supply $record) => Str::contains($record->name ?? '', $find, ignoreCase: true);
+
+        $items = Tool::with('location.parent.parent')->get()
+            ->concat(Supply::with('location.parent.parent')->get())
+            ->filter($isMatch)
+            ->map(fn (Tool|Supply $item) => [
+                'name' => $item->name,
+                'url' => ($item instanceof Tool ? ToolResource::class : SupplyResource::class)::getUrl('edit', ['record' => $item]),
+                'details' => $item->location?->fullNameWithPosition() ?? 'None',
+                'spot' => $this->spotOnWall($item->location),
+            ])
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE);
+
+        $places = Location::with('parent.parent')->get()
+            ->filter($isMatch)
+            ->map(fn (Location $location) => [
+                'name' => $location->fullName(),
+                'url' => LocationResource::getUrl('view', ['record' => $location]),
+                'details' => $location->position(),
+                'spot' => $this->spotOnWall($location),
+            ])
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE);
+
+        return $items->toBase()->concat($places)->values();
+    }
+
+    /** A compartment isn't on the map itself, so that is the drawer it is in. */
+    private function spotOnWall(?Location $location): ?int
+    {
+        return $location?->type === LocationType::Compartment ? $location->parent_id : $location?->id;
     }
 }

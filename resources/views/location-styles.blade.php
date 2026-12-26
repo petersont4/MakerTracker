@@ -1,6 +1,6 @@
 {{-- Styles for the location pages and the wall map. --}}
 <style>
-    .app-map-scroll { position: relative; overflow-x: auto; padding: .25rem; }
+    .app-map-scroll { position: relative; overflow-x: auto; padding: .5rem; }
 
     /* --cell-min keeps a big board readable on a phone, where it scrolls sideways. */
     .app-map {
@@ -14,6 +14,13 @@
     }
 
     .app-map-drawer { --cell-min: 4.5rem; --cell-max: 9rem; font-size: .8rem; }
+
+    /* Small maps next to each other, in the form of a tool or supply. */
+    .app-map-preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; align-items: start; }
+    .app-map-preview .app-map { --cell-min: 0rem; --cell-max: 1.1rem; font-size: .5rem; }
+    .app-map-preview .app-map-drawer { --cell-max: 5rem; font-size: .65rem; }
+    .app-map-preview .app-map-spot-highlighted { font-size: .75rem; }
+    .app-map-preview .app-photo { max-height: 18rem; }
 
     .app-map-columns { grid-area: 1 / 2; position: relative; }
     .app-map-rows { grid-area: 2 / 1; position: relative; }

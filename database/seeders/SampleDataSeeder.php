@@ -2,7 +2,13 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Unit;
 use App\Models\Location;
+use App\Models\PackageType;
+use App\Models\Purchase;
+use App\Models\Supply;
+use App\Models\SupplyCategory;
+use App\Models\Tool;
 use App\Models\User;
 use App\Support\Environment;
 use Illuminate\Database\Seeder;
@@ -23,9 +29,12 @@ class SampleDataSeeder extends Seeder
         }
 
         $this->accounts();
+        // The places come first, because the tools and supplies are kept in them.
         $this->wallBoards();
         $this->shelving();
         $this->filamentRows();
+        $this->tools();
+        $this->supplies();
     }
 
     /** Nobody can log in with these: their passwords are random. */
@@ -84,7 +93,7 @@ class SampleDataSeeder extends Seeder
 
         $tools = Location::factory()->create(['name' => 'Tool board', 'color' => '#1d4ed8', 'grid_columns' => 30, 'grid_rows' => 16]);
 
-        foreach (['Hot Glue Gun' => [2, 3], 'Calipers' => [2, 9], 'Tape Measure' => [2, 15], 'Multimeter' => [2, 22], 'Pliers' => [9, 4], 'Wire Strippers' => [9, 10], 'Scissors' => [9, 16], 'Heat Gun' => [9, 23]] as $label => [$row, $column]) {
+        foreach (['Soldering Iron' => [2, 3], 'Calipers' => [2, 9], 'Tape Measure' => [2, 15], 'Multimeter' => [2, 22], 'Flush Cutters' => [9, 4], 'Wire Strippers' => [9, 10], 'Scissors' => [9, 16], 'Heat Gun' => [9, 23]] as $label => [$row, $column]) {
             Location::factory()->for($tools, 'parent')->hook($row, $column)->create(['name' => $label, 'color' => $orange, 'width' => 3, 'height' => 3]);
         }
     }
@@ -118,5 +127,105 @@ class SampleDataSeeder extends Seeder
                 Location::factory()->for($row, 'parent')->filamentSection()->create(['name' => "Section {$number}"]);
             }
         }
+    }
+
+    private function tools(): void
+    {
+        // Each purchase is how many, the cost of each, a store and how many days ago.
+        $samples = [
+            'Soldering iron' => [[1, 109.99, 'Sample Electronics', 410]],
+            'Digital calipers' => [[1, 24.50, 'Sample Hardware', 230]],
+            'Flush cutters' => [[2, 5.99, 'Sample Electronics', 410], [1, 6.49, 'Sample Hardware', 35]],
+            'Resin 3D printer' => [[1, 289.00, 'Sample Printing', 150]],
+            'Bench vise' => [[1, null, null, null]],
+        ];
+
+        // The printer and the vise are on the workbench, which isn't a place yet.
+        $places = [
+            'Soldering iron' => 'Tool board > Soldering Iron',
+            'Digital calipers' => 'Tool board > Calipers',
+            'Flush cutters' => 'Tool board > Flush Cutters',
+        ];
+
+        foreach ($samples as $name => $purchases) {
+            $tool = Tool::factory()->create([
+                'name' => $name,
+                'location_id' => $this->place($places[$name] ?? null),
+                'notes' => $name === 'Bench vise' ? 'Came with the workbench, so the purchase details are not known.' : null,
+            ]);
+
+            foreach ($purchases as $purchase) {
+                Purchase::factory()->forTool($tool)->create($this->purchase(...$purchase));
+            }
+        }
+    }
+
+    private function supplies(): void
+    {
+        // The unit, what it is bought in, and the purchases. Those end with how much is in each package.
+        $samples = [
+            'Circuit boards' => [
+                'ESP32 development board' => [Unit::Pieces, null, [[3, 7.99, 'Sample Electronics', 300], [5, 6.50, 'Sample Online', 40]]],
+            ],
+            'Resistors' => [
+                'Resistor 220 ohm' => [Unit::Pieces, 'pack', [[1, 1.95, 'Sample Electronics', 300, 100]]],
+                'Resistor 10k ohm' => [Unit::Pieces, 'pack', [[1, 1.95, 'Sample Electronics', 300, 100], [1, 6.25, 'Sample Online', 40, 500]]],
+            ],
+            'Wire' => [
+                'Hookup wire 22 AWG, red' => [Unit::Feet, 'spool', [[1, 5.75, 'Sample Electronics', 300, 25], [1, 15.99, 'Sample Online', 90, 100]]],
+            ],
+            'Filament' => [
+                'PLA filament, black' => [Unit::Grams, 'spool', [[1, 19.99, 'Sample Printing', 200, 1000], [2, 17.99, 'Sample Printing', 20, 1000]]],
+            ],
+            'Resin' => [
+                'Standard resin, gray' => [Unit::Milliliters, 'bottle', [[1, 31.00, 'Sample Printing', 150, 1000]]],
+            ],
+            'Screws and nuts' => [
+                'M2 x 12 hex socket head screw' => [Unit::Pieces, 'pack', [[2, 4.25, 'Sample Hardware', 230, 100]]],
+                'M2 nut' => [Unit::Pieces, null, [[250, null, null, null]]],
+            ],
+        ];
+
+        $places = [
+            'ESP32 development board' => 'Drawer wall > ESP32',
+            'Resistor 220 ohm' => 'Drawer wall > Resistors',
+            'Resistor 10k ohm' => 'Drawer wall > Resistors',
+            'Hookup wire 22 AWG, red' => 'Shelving 1 > Shelf 2 > Wire Spools',
+            'PLA filament, black' => 'Filament Row 1 > Section 2',
+            'M2 x 12 hex socket head screw' => 'Drawer wall > M2 > M2*12 Hex Socket Head',
+            'M2 nut' => 'Drawer wall > M2 > M2 Nut',
+        ];
+
+        foreach ($samples as $category => $supplies) {
+            $category = SupplyCategory::factory()->create(['name' => $category]);
+
+            foreach ($supplies as $name => [$unit, $package, $purchases]) {
+                $supply = Supply::factory()->for($category, 'category')->create(['name' => $name, 'location_id' => $this->place($places[$name] ?? null), 'unit' => $unit, 'package_type_id' => PackageType::query()->where('name', $package)->value('id')]);
+
+                foreach ($purchases as $purchase) {
+                    Purchase::factory()->for($supply)->create($this->purchase(...$purchase));
+                }
+            }
+        }
+    }
+
+    /** The id of the place with this full name. */
+    private function place(?string $fullName): ?int
+    {
+        return $fullName === null ? null : Location::all()->sole(fn (Location $location) => $location->fullName() === $fullName)->id;
+    }
+
+    /** @return array<string, mixed> */
+    private function purchase(int $packages, ?float $cost, ?string $store, ?int $daysAgo, int $size = 1): array
+    {
+        return [
+            'packages' => $packages,
+            'package_size' => $size,
+            'package_cost' => $cost,
+            'store' => $store,
+            // Things bought at the same store on the same day came in one order.
+            'order_number' => $daysAgo === null ? null : 'SAMPLE-'.(1000 + $daysAgo),
+            'purchased_on' => $daysAgo === null ? null : today()->subDays($daysAgo),
+        ];
     }
 }

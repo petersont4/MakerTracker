@@ -2,8 +2,8 @@
 
 Inventory management for a makerspace: tools, supplies, where they are and what they are used for.
 
-**Working now:** places to keep things, with a map of the wall, logins, accounts and site settings.
-The inventory itself is being built. The
+**Working now:** tools and supplies with their purchases, the places they are kept with a map of the wall,
+logins, accounts and site settings. The rest of the inventory is being built. The
 [milestones](https://github.com/petersont4/MakerTracker/milestones) show what is planned.
 
 Built with [Laravel](https://laravel.com/docs) and
@@ -45,17 +45,17 @@ Photos are in the `uploads` volume. To back them up:
 docker compose exec app tar -C storage/app -cz private > photos.tar.gz
 ```
 
-## Places
+## Locations
 
-Everything is kept in a place, and places are inside each other. They are all in the database, so
-they are added and changed on the **Locations** page, without touching the code.
+Every tool and supply can have a location, and locations are inside each other. They are all in the
+database, so they are added and changed on the **Locations** page, without touching the code.
 
-| Place | Inside it | Where it is |
+| Location | Inside it | Position |
 | --- | --- | --- |
 | Wall board | Drawers, and hooks or holders | On the **Wall map** |
 | Drawer | Compartments, if it is divided | Row and column of its top left corner on the board, and its size |
-| Shelving | Shelves, and bins on those | By label: Shelving 1 > Shelf 2 > Cables |
-| Filament row | Sections, the spaces between the brackets | By label: Filament Row 1 > Section 2 |
+| Shelving | Shelves, and bins on those | By name: Shelving 1 > Shelf 2 > Cables |
+| Filament row | Sections, the spaces between the brackets | By name: Filament Row 1 > Section 2 |
 
 Rows and columns are counted from the top left, in the holes of the board. On Multiboard those are
 25 mm apart.
@@ -91,9 +91,13 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 
 | Folder | What is in it |
 | --- | --- |
-| `app/Models` | The data: `User` (an account), `SiteSetting`, `Location` (a place things are kept) |
+| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), and `Location` (a place things are kept) |
 | `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
+| `app/Filament/Purchases` | What the tool and supply pages share: the fields, list and columns for purchases |
+| `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |
+| `app/Filament/Locations` | What the tool and supply pages share: the Location field, with its map |
+| `app/Enums/Unit.php` | What supplies can be counted in |
 | `app/Enums/ColorScheme.php` | The colors to choose from. `resources/views/theme.blade.php` has the styles that go with them |
 | `app/Enums/LocationType.php` | The types of places, and which goes inside which |
 | `app/Console/Commands` | Commands to run on the server |

@@ -129,7 +129,7 @@ class LocationForm
         $options = fn (Get $get) => LocationType::inside(self::parent($get)?->type);
 
         return ToggleButtons::make('type')
-            ->label('What is it?')
+            ->label('Type')
             ->validationAttribute('type')
             ->columnSpanFull()
             ->inline()
@@ -153,7 +153,7 @@ class LocationForm
     private static function movesTo(): Select
     {
         return Select::make('parent_id')
-            ->label('Inside')
+            ->label('Parent location')
             ->visible(fn (Get $get, string $operation) => $operation === 'edit' && self::typeFrom($get('type'))->parent() !== null)
             ->columnSpanFull()
             ->options(fn (Get $get) => Location::query()
@@ -172,8 +172,8 @@ class LocationForm
     private static function name(): TextInput
     {
         return TextInput::make('name')
-            ->label(fn (Get $get) => self::typeFrom($get('type'))->isOnGrid() ? 'Label (optional)' : 'Label')
-            ->validationAttribute('label')
+            ->label(fn (Get $get) => self::typeFrom($get('type'))->isOnGrid() ? 'Name (optional)' : 'Name')
+            ->validationAttribute('name')
             ->helperText(fn (Get $get) => self::typeFrom($get('type'))->isOnGrid() ? 'Without one, it is called by its row and column.' : null)
             ->required(fn (Get $get) => ! self::typeFrom($get('type'))->isOnGrid())
             ->trim()
@@ -191,7 +191,7 @@ class LocationForm
                     ->exists();
 
                 if ($isTaken) {
-                    $fail('There is already one with this label here.');
+                    $fail('There is already one with this name here.');
                 }
             });
     }
@@ -258,7 +258,7 @@ class LocationForm
 
     private static function boardSize(): Fieldset
     {
-        return Fieldset::make('Size of the board')
+        return Fieldset::make('Board size')
             ->visible(fn (Get $get) => self::typeFrom($get('type')) === LocationType::Board)
             ->columnSpanFull()
             ->schema([

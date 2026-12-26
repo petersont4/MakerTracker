@@ -5,21 +5,21 @@
 <x-filament-panels::page>
     <x-filament::section>
         <x-filament::input.wrapper prefix-icon="heroicon-m-magnifying-glass">
-            <x-filament::input type="search" wire:model.live.debounce.300ms="find" placeholder="Find a drawer, compartment, shelf or bin" aria-label="Find a place" autocomplete="off" />
+            <x-filament::input type="search" wire:model.live.debounce.300ms="find" placeholder="Search tools, supplies and locations" aria-label="Search tools, supplies and locations" autocomplete="off" />
         </x-filament::input.wrapper>
 
         @if (trim($find) !== '')
             <div class="app-matches" aria-live="polite">
                 @forelse ($matches->take(12) as $match)
-                    <div wire:key="match-{{ $match->id }}">
-                        <a href="{{ LocationResource::getUrl('view', ['record' => $match]) }}">{{ $match->fullName() }}</a>
-                        <span class="app-note">{{ $match->position() }}</span>
+                    <div wire:key="match-{{ $match['url'] }}">
+                        <a href="{{ $match['url'] }}">{{ $match['name'] }}</a>
+                        <span class="app-note">{{ $match['details'] }}</span>
                     </div>
                 @empty
-                    <p class="app-note">No place has this in its label.</p>
+                    <p class="app-note">Nothing found with this name.</p>
                 @endforelse
                 @if ($matches->count() > 12)
-                    <p class="app-note">And {{ $matches->count() - 12 }} more. Type more of the label to find fewer.</p>
+                    <p class="app-note">And {{ $matches->count() - 12 }} more. Type more of the name to find fewer.</p>
                 @endif
             </div>
         @endif
