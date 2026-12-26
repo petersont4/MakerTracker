@@ -46,6 +46,7 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::STYLES_AFTER, fn () => view('theme'))
             ->renderHook(PanelsRenderHook::FOOTER, fn () => view('footer'))
             ->navigationGroups([
+                NavigationGroup::make('Inventory'),
                 NavigationGroup::make('Settings'),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')

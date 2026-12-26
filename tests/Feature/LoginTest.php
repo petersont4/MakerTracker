@@ -14,7 +14,7 @@ class LoginTest extends TestCase
 
     public function test_every_page_asks_to_log_in_first(): void
     {
-        foreach (['/', '/profile', '/site-settings', '/users', '/users/create'] as $url) {
+        foreach (['/', '/profile', '/site-settings', '/users', '/users/create', '/tools', '/supplies', '/supply-categories', '/package-types'] as $url) {
             $this->get($url)->assertRedirect('/login');
         }
     }
