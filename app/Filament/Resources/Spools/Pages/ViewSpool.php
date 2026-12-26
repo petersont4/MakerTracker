@@ -13,7 +13,7 @@ use Filament\Support\Icons\Heroicon;
 use Livewire\Attributes\On;
 
 /**
- * One spool: how much is left, where it is and everything that was printed with it.
+ * One spool, roll or bottle: how much is left, where it is and everything it was used for.
  *
  * @method Spool getRecord()
  */
@@ -26,9 +26,16 @@ class ViewSpool extends ViewRecord
         return $this->getRecord()->fullName();
     }
 
-    public function getBreadcrumb(): string
+    /** @return array<string, string> */
+    public function getBreadcrumbs(): array
     {
-        return $this->getRecord()->number();
+        $spool = $this->getRecord();
+
+        $parents = $spool->supply->isFilament()
+            ? [SpoolResource::getUrl() => 'Filament']
+            : [SupplyResource::getUrl() => 'Supplies', SupplyResource::getUrl('edit', ['record' => $spool->supply]) => $spool->supply->name];
+
+        return [...$parents, $spool->number()];
     }
 
     /** Shows the new numbers after a change was taken back in the history. */
@@ -38,10 +45,10 @@ class ViewSpool extends ViewRecord
         $this->getRecord()->refresh();
     }
 
-    #[On(SpoolActions::WEIGH_INSTEAD)]
-    public function weighInstead(): void
+    #[On(SpoolActions::CORRECT_INSTEAD)]
+    public function correctInstead(): void
     {
-        $this->replaceMountedAction('weigh');
+        $this->replaceMountedAction(SpoolActions::correctionFor($this->getRecord()));
     }
 
     protected function getHeaderActions(): array
@@ -49,11 +56,13 @@ class ViewSpool extends ViewRecord
         return [
             SpoolActions::logPrint(),
             SpoolActions::weigh(),
+            SpoolActions::use(),
+            SpoolActions::count(),
             SpoolActions::move(),
             SpoolActions::finish(),
-            // The brand, color, minimum stock and purchases are shared by all spools of the filament.
+            // The brand, color, minimum stock and purchases are shared by all spools of the same supply.
             Action::make('editFilament')
-                ->label('Edit filament')
+                ->label(fn () => $this->getRecord()->supply->isFilament() ? 'Edit filament' : 'Edit supply')
                 ->icon(Heroicon::OutlinedPencilSquare)
                 ->color('gray')
                 ->url(fn () => SupplyResource::getUrl('edit', ['record' => $this->getRecord()->supply_id])),

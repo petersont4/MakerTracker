@@ -1,0 +1,210 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\StockChangeType;
+use App\Enums\Unit;
+use App\Filament\Resources\Spools\Pages\ListSpools;
+use App\Filament\Resources\Spools\Pages\ViewSpool;
+use App\Filament\Resources\Supplies\Pages\CreateSupply;
+use App\Filament\Resources\Supplies\Pages\EditSupply;
+use App\Filament\Resources\Supplies\Pages\ListSupplies;
+use App\Filament\Spools\SpoolActions;
+use App\Filament\Spools\SpoolsRelationManager;
+use App\Filament\Stock\StockRelationManager;
+use App\Models\Location;
+use App\Models\PackageType;
+use App\Models\Purchase;
+use App\Models\Spool;
+use App\Models\Supply;
+use App\Models\User;
+use Filament\Actions\Testing\TestAction;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class RollsAndBottlesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Location $shelf;
+
+    private Location $drawer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create());
+        $this->shelf = Location::factory()->bin()->create(['name' => 'Shelf']);
+        $this->drawer = Location::factory()->bin()->create(['name' => 'Drawer']);
+    }
+
+    private function supply(Unit $unit = Unit::Feet, ?string $package = 'spool'): Supply
+    {
+        return Supply::factory()->create([
+            'unit' => $unit,
+            'package_type_id' => $package === null ? null : PackageType::query()->where('name', $package)->sole()->id,
+        ]);
+    }
+
+    private function buy(Supply $supply, float $packages, float $size, ?float $cost = 10): Purchase
+    {
+        $purchase = Purchase::factory()->for($supply)->create(['packages' => $packages, 'package_size' => $size, 'package_cost' => $cost]);
+        $supply->placePurchase($purchase, $this->shelf->id);
+
+        return $purchase;
+    }
+
+    private function tab(Supply $supply): Testable
+    {
+        return Livewire::test(SpoolsRelationManager::class, ['ownerRecord' => $supply->fresh(), 'pageClass' => EditSupply::class]);
+    }
+
+    public function test_only_what_is_measured_is_tracked_one_by_one(): void
+    {
+        foreach (Unit::cases() as $unit) {
+            $supply = $this->supply($unit, null);
+            $this->assertSame($unit !== Unit::Pieces, SpoolsRelationManager::canViewForRecord($supply, EditSupply::class));
+            $this->assertSame($unit === Unit::Pieces, StockRelationManager::canViewForRecord($supply, EditSupply::class));
+        }
+
+        $this->assertSame('Bottles', SpoolsRelationManager::getTitle($this->supply(Unit::Milliliters, 'bottle'), EditSupply::class));
+        $this->assertSame('Rolls', SpoolsRelationManager::getTitle($this->supply(Unit::Feet, null), EditSupply::class));
+
+        $this->buy($screws = $this->supply(Unit::Pieces, 'pack'), 2, 100);
+        $this->assertSame([0, 200.0], [$screws->spools()->count(), $screws->stockAt($this->shelf->id)]);
+    }
+
+    public function test_something_bought_loose_is_one_roll(): void
+    {
+        $this->buy($supply = $this->supply(package: null), 12.5, 1, 0.4);
+
+        $roll = $supply->spools()->sole();
+        $this->assertSame([12.5, 5.0], [$roll->left(), $roll->cost()]);
+
+        $supply->purchases()->sole()->update(['packages' => 20.25]);
+        $this->assertSame(20.25, $supply->spools()->sole()->left());
+    }
+
+    public function test_use_and_count_change_one_bottle(): void
+    {
+        $this->buy($supply = $this->supply(Unit::Milliliters, 'bottle'), 2, 1000, 30);
+        $dear = $this->buy($supply, 1, 500, 25);
+        [$first, $second] = $supply->spools()->orderBy('id')->get()->all();
+
+        $this->tab($supply)
+            ->callAction(TestAction::make('use')->table($first), ['quantity' => 100.5, 'reason' => 'Miniature'])
+            ->assertHasNoFormErrors()
+            ->assertActionHidden(TestAction::make('weigh')->table($first))
+            ->assertActionHidden(TestAction::make('logPrint')->table($first));
+        $this->assertSame([899.5, 1000.0, 2399.5], [$first->left(), $second->left(), $supply->fresh()->totalStock()]);
+
+        // The highest cost, as with filament.
+        $used = $first->stockChanges()->where('type', StockChangeType::Used)->sole();
+        $this->assertSame($dear->id, $used->cost_purchase_id);
+        $this->assertEqualsWithDelta(5.025, $used->cost(), 0.0001);
+
+        $this->tab($supply)
+            ->callAction(TestAction::make('count')->table($first), ['quantity' => 800])
+            ->assertHasFormErrors(['reason' => 'required']);
+        $this->tab($supply)
+            ->callAction(TestAction::make('count')->table($first), ['quantity' => 800, 'reason' => 'Spilled'])
+            ->assertHasNoFormErrors()
+            ->assertNotified('Count saved');
+        $this->assertSame([800.0, 'Spilled'], [$first->left(), $first->stockChanges()->latest('id')->value('reason')]);
+        $this->tab($supply)
+            ->callAction(TestAction::make('count')->table($first), ['quantity' => 810])
+            ->assertHasNoFormErrors();
+        $this->assertSame(810.0, $first->left());
+    }
+
+    public function test_a_count_is_offered_when_there_is_not_enough(): void
+    {
+        $this->buy($supply = $this->supply(), 1, 100);
+        $spool = $supply->spools()->sole();
+
+        foreach ([
+            [$this->tab($supply), TestAction::make('use')->table($spool)],
+            [Livewire::test(ViewSpool::class, ['record' => $spool->id]), 'use'],
+        ] as $index => [$page, $action]) {
+            $page->callAction($action, ['quantity' => 500])
+                ->assertNotified('Not saved')
+                ->dispatch(SpoolActions::CORRECT_INSTEAD, spool: $spool->id)
+                ->fillForm(['quantity' => 120 + $index])
+                ->callMountedAction()
+                ->assertHasNoFormErrors();
+            $this->assertSame(120.0 + $index, $spool->left());
+        }
+    }
+
+    public function test_a_roll_moves_as_a_whole(): void
+    {
+        $this->buy($supply = $this->supply(), 2, 100);
+        $first = $supply->spools()->orderBy('id')->first();
+        $supply->useFromSpool($first, 40);
+
+        $this->tab($supply)
+            ->callAction(TestAction::make('move')->table($first), ['location' => $this->drawer->id])
+            ->assertHasNoFormErrors();
+
+        $supply = $supply->fresh();
+        $this->assertSame([60.0, 100.0], [$supply->stockAt($this->drawer->id), $supply->stockAt($this->shelf->id)]);
+        $this->assertCount(2, $supply->locations);
+    }
+
+    public function test_the_filament_page_only_has_filament(): void
+    {
+        $this->buy($wire = $this->supply(), 1, 100);
+        $this->buy($filament = Supply::factory()->filament('Black')->create(), 1, 1000);
+
+        Livewire::test(ListSpools::class)
+            ->assertCanSeeTableRecords($filament->spools)
+            ->assertCanNotSeeTableRecords($wire->spools)
+            ->removeTableFilters()
+            ->assertCanNotSeeTableRecords($wire->spools);
+
+        $this->get(ViewSpool::getUrl(['record' => $wire->spools()->sole()]))
+            ->assertOk()
+            ->assertSee('Edit supply')
+            ->assertSee('Cost per foot')
+            ->assertDontSee('Empty spool');
+    }
+
+    public function test_a_new_supply_puts_its_first_rolls_in_the_chosen_location(): void
+    {
+        Livewire::test(CreateSupply::class)
+            ->fillForm(['name' => 'Red wire', 'unit' => Unit::Feet->value, 'package_type_id' => PackageType::query()->where('name', 'spool')->sole()->id])
+            ->assertFormFieldHidden('locations')
+            ->fillForm(['purchase.packages' => 2, 'purchase.package_size' => 100, 'purchase.location_id' => $this->drawer->id])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $supply = Supply::query()->where('name', 'Red wire')->sole();
+        $this->assertSame([$this->drawer->id, $this->drawer->id], $supply->spools()->pluck('location_id')->all());
+
+        Livewire::test(EditSupply::class, ['record' => $supply->id])->assertFormFieldHidden('locations');
+        Livewire::test(ListSupplies::class)->assertActionHidden(TestAction::make('count')->table($supply));
+    }
+
+    public function test_a_supply_with_purchases_stays_in_pieces_or_measured(): void
+    {
+        $this->buy($supply = $this->supply(), 1, 100);
+        $page = fn (Supply $supply, Unit $unit) => Livewire::test(EditSupply::class, ['record' => $supply->id])
+            ->fillForm(['unit' => $unit->value])
+            ->call('save');
+
+        $page($supply, Unit::Pieces)->assertHasFormErrors(['unit']);
+        $page($supply, Unit::Meters)->assertHasNoFormErrors();
+        $page($this->supply(), Unit::Pieces)->assertHasNoFormErrors();
+    }
+
+    public function test_deleting_a_purchase_deletes_its_unused_rolls(): void
+    {
+        $purchase = $this->buy($supply = $this->supply(), 3, 100);
+        $purchase->delete();
+
+        $this->assertSame([0, 0.0], [Spool::query()->count(), $supply->fresh()->totalStock()]);
+    }
+}

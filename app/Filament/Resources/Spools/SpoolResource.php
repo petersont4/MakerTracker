@@ -18,13 +18,15 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
+/** The menu item and the list are only for filament. Every roll and bottle has a page here too. */
 class SpoolResource extends Resource
 {
     protected static ?string $model = Spool::class;
 
-    protected static ?string $slug = 'filament';
+    protected static ?string $slug = 'spools';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCircleStack;
 
@@ -54,17 +56,19 @@ class SpoolResource extends Resource
                         ->placeholder('None'),
                     TextEntry::make('emptySpool')
                         ->label('Empty spool')
+                        ->visible(fn (Spool $record) => $record->supply->isFilament())
                         ->state(fn (Spool $record) => $record->emptySpool?->label())
                         ->placeholder('Not weighed yet'),
                     ColorEntry::make('supply.color_hex')
                         ->label('Color')
+                        ->visible(fn (Spool $record) => $record->supply->isFilament())
                         ->placeholder('None'),
                     TextEntry::make('cost')
-                        ->label('Cost per spool')
-                        ->state(fn (Spool $record) => $record->purchase->package_cost === null ? null : Money::perUnit($record->purchase->package_cost))
+                        ->label(fn (Spool $record) => "Cost per {$record->supply->container()}")
+                        ->state(fn (Spool $record) => $record->cost() === null ? null : Money::perUnit($record->cost()))
                         ->placeholder('Unknown'),
                     TextEntry::make('gram_cost')
-                        ->label('Cost per gram')
+                        ->label(fn (Spool $record) => "Cost per {$record->supply->unit->singular()}")
                         ->state(fn (Spool $record) => $record->purchase->unitCost() === null ? null : Money::perUnit($record->purchase->unitCost()))
                         ->placeholder('Unknown'),
                     TextEntry::make('purchase.store')
@@ -80,7 +84,8 @@ class SpoolResource extends Resource
 
     public static function table(Table $table): Table
     {
-        $table = SpoolTable::configure($table, showsFilament: true);
+        $table = SpoolTable::configure($table, showsFilament: true)
+            ->modifyQueryUsing(fn (Builder $query) => $query->whereHas('supply', fn (Builder $query) => $query->whereNotNull('filament_material_id')));
 
         return $table
             ->searchPlaceholder('Color, material, brand or location')

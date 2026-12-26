@@ -133,7 +133,7 @@ class FilamentSpoolsTest extends TestCase
         $spool = $this->spool();
 
         Livewire::test(ListSpools::class)
-            ->callAction(TestAction::make('logPrint')->table($spool), ['grams' => 120.5, 'reason' => 'Bracket'])
+            ->callAction(TestAction::make('logPrint')->table($spool), ['quantity' => 120.5, 'reason' => 'Bracket'])
             ->assertHasNoFormErrors()
             ->assertNotified('Print logged');
 
@@ -184,9 +184,9 @@ class FilamentSpoolsTest extends TestCase
             [Livewire::test(SpoolsRelationManager::class, ['ownerRecord' => $spool->supply, 'pageClass' => EditSupply::class]), TestAction::make('logPrint')->table($spool)],
             [Livewire::test(ViewSpool::class, ['record' => $spool->id]), 'logPrint'],
         ] as $index => [$page, $action]) {
-            $page->callAction($action, ['grams' => 5000])
+            $page->callAction($action, ['quantity' => 5000])
                 ->assertNotified('Not saved')
-                ->dispatch(SpoolActions::WEIGH_INSTEAD, spool: $spool->id)
+                ->dispatch(SpoolActions::CORRECT_INSTEAD, spool: $spool->id)
                 ->fillForm(['weight' => 1240 + $index])
                 ->callMountedAction()
                 ->assertHasNoFormErrors();

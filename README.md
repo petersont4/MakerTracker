@@ -62,8 +62,8 @@ Rows and columns are counted from the top left, in the holes of the board. On Mu
 
 ## Stock
 
-Supplies are counted per location. A purchase goes into stock by itself. The **Stock** tab of a supply has
-the other ways to change it:
+Supplies that are counted in pieces are counted per location. A purchase goes into stock by itself. The
+**Stock** tab of a supply has the other ways to change it:
 
 - **Count** saves how much there really is. Less than recorded is Shrink. More comes from the stock without a
   location first, and the rest is added as found, at no cost.
@@ -74,10 +74,16 @@ The **Stock history** tab shows every change, and can undo them. In the code, a 
 such: it is what all rows in `stock_changes` add up to, so make changes with the methods in
 `app/Models/Concerns/HasStock.php`.
 
+## Rolls and bottles
+
+What is measured by weight, length or volume, such as wire and resin, is never divided over locations. Each roll
+or bottle has its own number, amount left and location. They are on a tab on the page of the supply, named after
+its package type, with **Use**, **Count** and **Move**. Something bought loose, such as 12 ft of wire, is one roll.
+In the code, each one is a `Spool`, and `app/Models/Concerns/HasSpools.php` has the methods to change them.
+
 ## Filament
 
-Each spool of filament is tracked on its own on the **Filament** page, with a number, how much is left and
-where it is. **Add spools** records a purchase, and makes a spool for each one that was bought.
+Filament works the same way, with a few extras. Each spool of it is on the **Filament** page. **Add spools** records a purchase, and makes a spool for each one that was bought.
 
 - **Log print** takes the grams of a print off a spool.
 - **Weigh** asks what the scale shows and subtracts the empty spool. Less than recorded is Shrink, and more is
@@ -122,12 +128,12 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 
 | Folder | What is in it |
 | --- | --- |
-| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `StockChange` (what went in or out of stock), `Spool` (of filament), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, and `Location` (a place things are kept) |
+| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, and `Location` (a place things are kept) |
 | `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
 | `app/Filament/Purchases` | What the tool and supply pages share: the fields, list and columns for purchases |
 | `app/Filament/Stock` | The Stock and Stock history tabs, and the Count, Shrink and Move buttons |
-| `app/Filament/Spools` | The list of spools, their buttons, and the fields of a filament |
+| `app/Filament/Spools` | The lists of spools, rolls and bottles, their buttons, and the fields of a filament |
 | `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |
 | `app/Filament/Locations` | What the tool and supply pages share: the Locations field, with its map |
 | `app/Enums/Unit.php` | What supplies can be counted in |

@@ -11,6 +11,7 @@ use App\Filament\Resources\SupplyCategories\SupplyCategoryResource;
 use App\Filament\Spools\FilamentFields;
 use App\Models\PackageType;
 use App\Models\Supply;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -59,6 +60,12 @@ class SupplyForm
                             ->required()
                             ->live()
                             ->hidden(self::isFilament(...))
+                            ->rule(fn (?Supply $record) => function (string $attribute, mixed $value, Closure $fail) use ($record) {
+                                // Those are tracked in different ways.
+                                if ($record !== null && $record->unit->isWhole() !== self::unit($value)->isWhole() && $record->purchases()->exists()) {
+                                    $fail('This supply has purchases, so it can\'t change between pieces and a weight, length or volume. Add a new supply for that.');
+                                }
+                            })
                             ->helperText(fn (string $operation, Get $get) => match (true) {
                                 $operation === 'edit' => 'Changing this keeps the numbers in its purchases as they are.',
                                 self::unit($get('unit')) === Unit::Grams => 'Add 3D printer filament on the Filament page instead.',
@@ -81,8 +88,8 @@ class SupplyForm
                             ->suffix(fn (Get $get, ?Supply $record) => (self::isFilament($record) ? Unit::Grams : self::unit($get('unit')))->symbol())
                             ->minValue(0)
                             ->columnSpanFull(),
-                        // Filament is where its spools are.
-                        LocationField::make()->hidden(self::isFilament(...)),
+                        // Each spool, roll or bottle has a location of its own.
+                        LocationField::make()->hidden(fn (Get $get, ?Supply $record) => self::isFilament($record) || ! self::unit($get('unit'))->isWhole()),
                         Textarea::make('notes')
                             ->autosize()
                             ->maxLength(5000)

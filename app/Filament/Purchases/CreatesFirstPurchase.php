@@ -18,7 +18,7 @@ trait CreatesFirstPurchase
 
             if ($record instanceof Supply) {
                 // The chosen locations are saved after this, so they come from the form.
-                $chosen = array_values($this->data['locations'] ?? []);
+                $chosen = $record->hasSpools() ? [] : array_values($this->data['locations'] ?? []);
                 $record->placePurchase($purchase, count($chosen) === 1 ? (int) $chosen[0] : $data['purchase']['location_id'] ?? null);
             }
         }

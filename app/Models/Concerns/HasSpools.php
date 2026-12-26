@@ -17,8 +17,10 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * The part of a supply that is only for filament. Each gram of it is on a spool, so its stock
- * changes one spool at a time. This works together with HasStock.
+ * The part of a supply that is only for what is measured by weight, length or volume. All of it is on a spool
+ * or a roll, or in a bottle, so its stock changes one of those at a time. This works together with HasStock.
+ *
+ * Filament is one of these, with a brand, a material and a color. Only filament is weighed.
  */
 trait HasSpools
 {
@@ -40,6 +42,18 @@ trait HasSpools
         return $this->belongsTo(FilamentMaterial::class);
     }
 
+    /** Whether each spool, roll or bottle is tracked on its own. Things counted in pieces aren't. */
+    public function hasSpools(): bool
+    {
+        return ! $this->unit->isWhole();
+    }
+
+    /** What one is called, such as "spool", "roll" or "bottle". */
+    public function container(): string
+    {
+        return $this->purchasePackage() ?? $this->unit->container();
+    }
+
     public function isFilament(): bool
     {
         return $this->filament_material_id !== null;
@@ -55,17 +69,17 @@ trait HasSpools
         ])->filter()->implode(' ');
     }
 
-    /** Takes what was printed off a spool. */
-    public function useFromSpool(Spool $spool, float $grams, ?string $reason = null): void
+    /** Takes what was used off a spool. */
+    public function useFromSpool(Spool $spool, float $quantity, ?string $reason = null): void
     {
-        $this->changeStock(function (string $batch) use ($spool, $grams, $reason) {
+        $this->changeStock(function (string $batch) use ($spool, $quantity, $reason) {
             $spool = $this->currentSpool($spool);
 
-            if ($grams > $spool->left()) {
-                throw new NotEnoughStock("Only {$spool->formattedLeft()} is left on this spool.");
+            if ($quantity > $spool->left()) {
+                throw new NotEnoughStock("Only {$spool->formattedLeft()} is left in this {$this->container()}.");
             }
 
-            $this->takeOffSpool($spool, $grams, StockChangeType::Used, $reason, $batch);
+            $this->takeOffSpool($spool, $quantity, StockChangeType::Used, $reason, $batch);
         });
     }
 
@@ -87,6 +101,16 @@ trait HasSpools
         $spool->update(['empty_spool_id' => $emptySpool->id]);
 
         return $this->correctSpool($spool, $left, StockChange::WEIGHED, $reason);
+    }
+
+    /**
+     * The same as weighing, for a roll or bottle that was measured.
+     *
+     * @return float How much more than recorded there was. Below 0 when it was less.
+     */
+    public function countSpool(Spool $spool, float $left, ?string $reason = null): float
+    {
+        return $this->correctSpool($spool, $left, StockChange::COUNTED, $reason);
     }
 
     /** Saves that a spool is finished. What was left according to the records is Shrink. */
@@ -130,13 +154,13 @@ trait HasSpools
 
     /**
      * What was bought goes first, and what was found after that. All of it costs as much as the
-     * most expensive spool of this filament that has some left, whichever spool it came from.
+     * most expensive spool of this supply that has some left, whichever spool it came from.
      */
-    private function takeOffSpool(Spool $spool, float $grams, StockChangeType $type, ?string $reason, string $batch): void
+    private function takeOffSpool(Spool $spool, float $quantity, StockChangeType $type, ?string $reason, string $batch): void
     {
         $costPurchase = $this->mostExpensivePurchaseLeft();
-        $bought = min($grams, $this->leftOfPurchase($spool));
-        $found = round($grams - $bought, 3);
+        $bought = min($quantity, $this->leftOfPurchase($spool));
+        $found = round($quantity - $bought, 3);
 
         if ($bought > 0) {
             $this->record($type, -$bought, $spool->location_id, $reason, $batch, $spool->purchase_id, $spool, $costPurchase);
@@ -174,7 +198,7 @@ trait HasSpools
     {
         for ($i = 0; $i < $count; $i++) {
             $spool = $this->spools()->create(['purchase_id' => $purchase->id, 'location_id' => $locationId]);
-            $this->record(StockChangeType::Purchase, $purchase->package_size, $locationId, null, null, $purchase->id, $spool);
+            $this->record(StockChangeType::Purchase, $purchase->containerSize(), $locationId, null, null, $purchase->id, $spool);
         }
     }
 
@@ -188,7 +212,7 @@ trait HasSpools
         if ($spools->count() - $extra->count() > $count) {
             $used = $spools->reject($isUnused)->count();
 
-            throw new NotEnoughStock("{$used} ".Str::plural('spool', $used).' of this purchase '.($used === 1 ? 'was' : 'were').' used or weighed already. Undo that on the Stock history tab first.');
+            throw new NotEnoughStock("{$used} ".Str::plural($this->container(), $used).' of this purchase '.($used === 1 ? 'was' : 'were').' used or counted already. Undo that on the Stock history tab first.');
         }
 
         // This deletes their stock changes too.
@@ -196,17 +220,17 @@ trait HasSpools
 
         foreach ($spools->diff($extra) as $spool) {
             $entry = $spool->stockChanges()->where('type', StockChangeType::Purchase)->sole();
-            $difference = round($purchase->package_size - $entry->quantity, 3);
+            $difference = round($purchase->containerSize() - $entry->quantity, 3);
 
             if ($difference == 0) {
                 continue;
             }
 
             if ($this->leftOfPurchase($spool) + $difference < 0) {
-                throw new NotEnoughStock("More than that was already used of spool {$spool->number()}. Undo that on the Stock history tab first.");
+                throw new NotEnoughStock("More than that was already used of {$this->container()} {$spool->number()}. Undo that on the Stock history tab first.");
             }
 
-            $entry->update(['quantity' => $purchase->package_size]);
+            $entry->update(['quantity' => $purchase->containerSize()]);
 
             // Moves took everything on the spool along, so they change with it. Of each two, the first is where it came from.
             foreach ($spool->stockChanges()->where('type', StockChangeType::Move)->orderBy('id')->get()->groupBy('batch') as $move) {
@@ -224,7 +248,7 @@ trait HasSpools
         $changes = $change->spool->stockChanges()->where('batch', $change->batch)->orderBy('id')->get();
 
         if ($change->spool->stockChanges()->where('id', '>', $changes->max('id'))->exists()) {
-            throw new NotEnoughStock('This spool was used, weighed or moved after that. Undo the later changes first.');
+            throw new NotEnoughStock("This {$this->container()} was used, counted or moved after that. Undo the later changes first.");
         }
 
         if ($change->type === StockChangeType::Move) {
@@ -241,10 +265,10 @@ trait HasSpools
         return $this->spools()->notEmpty()->whereNotNull('location_id')->distinct()->pluck('location_id')->all();
     }
 
-    private function refuseFilament(): void
+    private function refuseSpools(): void
     {
-        if ($this->isFilament()) {
-            throw new InvalidArgumentException('The stock of filament changes per spool. Use the methods in HasSpools.');
+        if ($this->hasSpools()) {
+            throw new InvalidArgumentException('This stock changes per spool, roll or bottle. Use the methods in HasSpools.');
         }
     }
 }
