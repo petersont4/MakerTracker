@@ -3,8 +3,11 @@
 namespace Database\Seeders;
 
 use App\Enums\Unit;
+use App\Models\Customer;
 use App\Models\Location;
 use App\Models\PackageType;
+use App\Models\Project;
+use App\Models\ProjectStatus;
 use App\Models\Purchase;
 use App\Models\Supply;
 use App\Models\SupplyCategory;
@@ -36,6 +39,7 @@ class SampleDataSeeder extends Seeder
         $this->filamentRows();
         $this->tools();
         $this->supplies();
+        $this->projects();
     }
 
     /** Nobody can log in with these: their passwords are random. */
@@ -240,6 +244,29 @@ class SampleDataSeeder extends Seeder
 
         foreach (['M2 x 12 hex socket head screw' => 100, 'Resistor 220 ohm' => 50, 'ESP32 development board' => 3] as $name => $minimum) {
             Supply::query()->where('name', $name)->update(['minimum_stock' => $minimum]);
+        }
+    }
+
+    private function projects(): void
+    {
+        // The projects of each customer, with their status. The ones without a customer are for the makerspace itself.
+        $samples = [
+            'Riley Sample' => ['Desk lamp with dimmer' => 'In progress', 'Replacement drawer handles' => 'Complete'],
+            'Morgan Sample' => ['Plant watering controller' => 'Planned'],
+            'Sample Coffee Shop' => ['Counter sign with lights' => 'On hold'],
+            '' => ['Filament dry box' => 'In progress', 'Drawer labels' => 'Complete'],
+        ];
+
+        foreach ($samples as $name => $projects) {
+            $customer = $name === '' ? null : Customer::factory()->create(['name' => $name]);
+
+            foreach ($projects as $project => $status) {
+                Project::factory()->for(ProjectStatus::query()->where('name', $status)->sole(), 'status')->create([
+                    'name' => $project,
+                    'customer_id' => $customer?->id,
+                    'notes' => $project === 'Counter sign with lights' ? 'Waiting for the logo.' : null,
+                ]);
+            }
         }
     }
 
