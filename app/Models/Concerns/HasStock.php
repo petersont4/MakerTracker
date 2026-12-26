@@ -73,17 +73,18 @@ trait HasStock
      * Saves how much there really is in a location. Less is Shrink. More comes from the stock
      * without a location first, and what is still missing after that was found, at no cost.
      *
+     * @param  ?string  $reason  Why there is less. It isn't used when there is more.
      * @return array<string, float> How much there was of each StockChangeType. Empty when the count was right.
      */
-    public function countStock(float $counted, ?int $locationId): array
+    public function countStock(float $counted, ?int $locationId, ?string $reason = null): array
     {
         $changes = [];
 
-        $this->changeStock(function (string $batch) use ($counted, $locationId, &$changes) {
+        $this->changeStock(function (string $batch) use ($counted, $locationId, $reason, &$changes) {
             $difference = round($counted - $this->stockAt($locationId), 3);
 
             if ($difference < 0) {
-                $this->takeOut(-$difference, $locationId, StockChange::COUNTED, $batch);
+                $this->takeOut(-$difference, $locationId, $reason ?? StockChange::COUNTED, $batch);
                 $changes[StockChangeType::Shrink->value] = -$difference;
 
                 return;

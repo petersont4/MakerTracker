@@ -108,6 +108,33 @@ class StockTest extends TestCase
         $this->assertSame($changes, StockChange::count());
     }
 
+    public function test_a_count_that_is_lower_keeps_the_reason(): void
+    {
+        $this->buy($supply = $this->supply(1), 10);
+
+        foreach ([[8, 'Broken', 'Broken'], [7, null, StockChange::COUNTED], [9, 'Broken', StockChange::COUNTED]] as [$counted, $reason, $saved]) {
+            $this->tab(StockRelationManager::class, $supply)
+                ->callAction(TestAction::make('count')->table((string) $this->drawer->id), ['quantity' => $counted, 'reason' => $reason])
+                ->assertHasNoFormErrors();
+            $this->assertSame($saved, $supply->stockChanges()->latest('id')->value('reason'));
+        }
+    }
+
+    public function test_the_stock_tab_shows_the_new_numbers_right_away(): void
+    {
+        $this->buy($supply = $this->supply(), 10);
+        $key = (string) $this->drawer->id;
+
+        $this->tab(StockRelationManager::class, $supply)
+            ->callAction(TestAction::make('count')->table($key), ['quantity' => 9])
+            ->assertTableColumnStateSet('quantity', '9 pcs', $key)
+            ->callAction(TestAction::make('shrink')->table($key), ['quantity' => 2])
+            ->assertTableColumnStateSet('quantity', '7 pcs', $key)
+            ->callAction(TestAction::make('move')->table($key), ['quantity' => 3, 'to' => (string) $this->tote->id])
+            ->assertTableColumnStateSet('quantity', '4 pcs', $key)
+            ->assertTableColumnStateSet('quantity', '3 pcs', (string) $this->tote->id);
+    }
+
     public function test_shrink_takes_the_highest_cost_first(): void
     {
         $supply = $this->supply(1);
