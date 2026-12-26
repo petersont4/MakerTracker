@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Customer;
 use App\Models\Location;
+use App\Models\Project;
 use App\Models\SiteSetting;
 use App\Models\Spool;
 use App\Models\Supply;
@@ -34,6 +36,8 @@ class SampleDataTest extends TestCase
             $this->assertSame(5, Tool::count());
             $this->assertSame(12, Supply::count());
             $this->assertSame([8, 7], [Spool::count(), Spool::query()->notEmpty()->count()]);
+            $this->assertSame(3, Customer::count());
+            $this->assertSame(6, Project::count());
             $this->assertSame(['M2 x 12 hex socket head screw', 'Sample Filament PETG Orange'], Supply::query()->low()->orderBy('name')->pluck('name')->all());
             $this->assertNoDrawersOverlap();
         }
