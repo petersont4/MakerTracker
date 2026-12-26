@@ -88,6 +88,7 @@ class ViewLocation extends ViewRecord
         return implode(' ', array_filter([
             $places === 0 ? null : ($places === 1 ? 'The location inside it is deleted too.' : "The {$places} locations inside it are deleted too."),
             $items === 0 ? null : ($items === 1 ? '1 tool or supply is stored there. It isn\'t deleted.' : "{$items} tools and supplies are stored there. They aren't deleted."),
+            $this->getRecord()->hasStock() ? 'The stock there is kept, without a location.' : null,
             'You can\'t undo this.',
         ]));
     }

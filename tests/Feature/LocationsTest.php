@@ -332,6 +332,6 @@ class LocationsTest extends TestCase
         $bin = Location::factory()->bin()->create();
         Supply::factory()->hasAttached($bin)->create(['name' => 'Coin cell']);
 
-        $this->assertSame(['Locations' => $bin->fullName()], SupplyResource::getGlobalSearchResults('coin')->sole()->details);
+        $this->assertSame(['In stock' => '0 pcs', 'Locations' => $bin->fullName()], SupplyResource::getGlobalSearchResults('coin')->sole()->details);
     }
 }

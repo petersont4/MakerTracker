@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Supplies\Schemas;
 
 use App\Enums\Unit;
 use App\Filament\Locations\LocationField;
+use App\Filament\NumberField;
 use App\Filament\Purchases\FirstPurchaseSection;
 use App\Filament\Resources\PackageTypes\PackageTypeResource;
 use App\Filament\Resources\SupplyCategories\SupplyCategoryResource;
@@ -62,6 +63,12 @@ class SupplyForm
                             ->createOptionForm([PackageTypeResource::nameField()])
                             ->createOptionModalHeading('New package type')
                             ->createOptionAction(fn (Action $action) => $action->label('New package type')),
+                        NumberField::make('minimum_stock', decimals: fn () => 3)
+                            ->label('Minimum stock')
+                            ->helperText('The supply is marked as low when there is less than this.')
+                            ->suffix(fn (Get $get) => self::unit($get('unit'))->symbol())
+                            ->minValue(0)
+                            ->columnSpanFull(),
                         LocationField::make(),
                         Textarea::make('notes')
                             ->autosize()
@@ -71,6 +78,7 @@ class SupplyForm
                 FirstPurchaseSection::make(
                     fn (Get $get) => self::unit($get('unit')),
                     fn (Get $get) => PackageType::query()->find($get('package_type_id'))?->name,
+                    goesInStock: true,
                 ),
             ]);
     }

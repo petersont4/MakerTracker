@@ -156,6 +156,12 @@ class Location extends Model
             + Supply::query()->whereHas('locations', $isHere)->count();
     }
 
+    /** Whether any supply has stock in it, or in anything inside it. */
+    public function hasStock(): bool
+    {
+        return StockChange::query()->whereIn('location_id', $this->idsWithInside())->sum('quantity') > 0;
+    }
+
     /**
      * Its own id, and the ids of everything inside it.
      *

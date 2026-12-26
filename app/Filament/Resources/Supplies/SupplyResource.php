@@ -8,6 +8,8 @@ use App\Filament\Resources\Supplies\Pages\EditSupply;
 use App\Filament\Resources\Supplies\Pages\ListSupplies;
 use App\Filament\Resources\Supplies\Schemas\SupplyForm;
 use App\Filament\Resources\Supplies\Tables\SuppliesTable;
+use App\Filament\Stock\StockHistoryRelationManager;
+use App\Filament\Stock\StockRelationManager;
 use App\Models\Supply;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -38,13 +40,16 @@ class SupplyResource extends Resource
 
     public static function getGlobalSearchEloquentQuery(): Builder
     {
-        return parent::getGlobalSearchEloquentQuery()->with('locations.parent.parent');
+        return parent::getGlobalSearchEloquentQuery()->with(['locations.parent.parent', 'stockPerLocation']);
     }
 
     /** @param  Supply  $record */
     public static function getGlobalSearchResultDetails(Model $record): array
     {
-        return ['Locations' => $record->locationNames()->implode(', ') ?: 'None'];
+        return [
+            'In stock' => $record->unit->format($record->totalStock()),
+            'Locations' => $record->locationNames()->implode(', ') ?: 'None',
+        ];
     }
 
     public static function form(Schema $schema): Schema
@@ -60,7 +65,9 @@ class SupplyResource extends Resource
     public static function getRelations(): array
     {
         return [
+            StockRelationManager::class,
             PurchasesRelationManager::class,
+            StockHistoryRelationManager::class,
         ];
     }
 
