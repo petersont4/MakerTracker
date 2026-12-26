@@ -3,7 +3,7 @@
 Inventory management for a makerspace: tools, supplies, where they are and what they are used for.
 
 **Working now:** tools and supplies with their purchases, the places they are kept with a map of the wall,
-logins, accounts and site settings. The rest of the inventory is being built. The
+projects and the customers they are for, logins, accounts and site settings. The rest of the inventory is being built. The
 [milestones](https://github.com/petersont4/MakerTracker/milestones) show what is planned.
 
 Built with [Laravel](https://laravel.com/docs) and
@@ -60,6 +60,12 @@ database, so they are added and changed under **Settings > Locations**, without 
 Rows and columns are counted from the top left, in the holes of the board. On Multiboard those are
 25 mm apart.
 
+## Projects
+
+A project has a status, and is for a customer or for yourself. The statuses are managed under
+**Settings > Project statuses**. "Complete" always stays, and others can count as complete
+too, which is how the app knows that a project is finished.
+
 ## A test site with sample data
 
 Set `APP_ENV=dev` in the `.env` of a site that is only for testing. The bottom of every page then
@@ -91,12 +97,13 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 
 | Folder | What is in it |
 | --- | --- |
-| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), and `Location` (a place things are kept) |
+| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Location` (a place things are kept), `Project`, `ProjectStatus` and `Customer` |
 | `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
 | `app/Filament/Purchases` | What the tool and supply pages share: the fields, list and columns for purchases |
 | `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |
 | `app/Filament/Locations` | What the tool and supply pages share: the Locations field, with its map |
+| `app/Filament/PhotoField.php` | The field to upload photos with |
 | `app/Enums/Unit.php` | What supplies can be counted in |
 | `app/Enums/ColorScheme.php` | The colors to choose from. `resources/views/theme.blade.php` has the styles that go with them |
 | `app/Enums/LocationType.php` | The types of places, and which goes inside which |
