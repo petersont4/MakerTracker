@@ -49,7 +49,9 @@ class SuppliesTable
             ])
             // In front, because the columns can be wider than the screen.
             ->recordActions([
-                StockActions::count()->iconButton()->tooltip('Count'),
+                StockActions::count()->iconButton()->tooltip('Count')
+                    // Its spools are weighed instead.
+                    ->hidden(fn (Supply $record) => $record->isFilament()),
             ], position: RecordActionsPosition::BeforeColumns)
             ->filters([
                 Filter::make('low')

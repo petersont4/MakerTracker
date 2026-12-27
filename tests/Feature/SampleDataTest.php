@@ -7,6 +7,7 @@ use App\Models\Location;
 use App\Models\Order;
 use App\Models\Project;
 use App\Models\SiteSetting;
+use App\Models\Spool;
 use App\Models\Supply;
 use App\Models\Tool;
 use App\Models\User;
@@ -35,10 +36,11 @@ class SampleDataTest extends TestCase
             $this->assertSame(4, User::count());
             $this->assertSame(6, Tool::count());
             $this->assertSame([3, 2, 1], [Order::count(), Order::query()->open()->count(), Order::query()->late()->count()]);
-            $this->assertSame(8, Supply::count());
+            $this->assertSame(12, Supply::count());
+            $this->assertSame([9, 8], [Spool::count(), Spool::query()->notEmpty()->count()]);
             $this->assertSame(3, Customer::count());
             $this->assertSame(6, Project::count());
-            $this->assertSame(['M2 x 12 hex socket head screw'], Supply::query()->low()->pluck('name')->all());
+            $this->assertSame(['M2 x 12 hex socket head screw', 'Sample Filament PETG Orange'], Supply::query()->low()->orderBy('name')->pluck('name')->all());
             $this->assertNoDrawersOverlap();
         }
     }

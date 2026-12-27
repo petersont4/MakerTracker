@@ -5,7 +5,9 @@ namespace App\Models\Concerns;
 use App\Enums\StockChangeType;
 use App\Exceptions\NotEnoughStock;
 use App\Models\Location;
+use App\Models\Project;
 use App\Models\Purchase;
+use App\Models\Spool;
 use App\Models\StockChange;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,6 +20,8 @@ use Illuminate\Support\Str;
  *
  * The stock is what all stock changes add up to, in two ways: per location, and per purchase.
  * What is left of each purchase decides what something costs when it is taken out.
+ *
+ * Filament also has a spool on each stock change. HasSpools has the methods to change those.
  */
 trait HasStock
 {
@@ -66,6 +70,7 @@ trait HasStock
     /** Takes some out without a project. The most expensive goes first. */
     public function shrink(float $quantity, ?int $locationId, ?string $reason = null): void
     {
+        $this->refuseFilament();
         $this->changeStock(fn (string $batch) => $this->takeOut($quantity, $locationId, $reason, $batch));
     }
 
@@ -78,6 +83,7 @@ trait HasStock
      */
     public function countStock(float $counted, ?int $locationId, ?string $reason = null): array
     {
+        $this->refuseFilament();
         $changes = [];
 
         $this->changeStock(function (string $batch) use ($counted, $locationId, $reason, &$changes) {
@@ -109,6 +115,7 @@ trait HasStock
 
     public function moveStock(float $quantity, ?int $fromLocationId, ?int $toLocationId): void
     {
+        $this->refuseFilament();
         $this->changeStock(function (string $batch) use ($quantity, $fromLocationId, $toLocationId) {
             $this->refuseMoreThanAt($quantity, $fromLocationId);
             $this->move($quantity, $fromLocationId, $toLocationId, null, $batch);
@@ -119,6 +126,12 @@ trait HasStock
     public function undoStockChange(StockChange $change): void
     {
         $this->changeStock(function () use ($change) {
+            if ($change->spool !== null) {
+                $this->undoSpoolChange($change);
+
+                return;
+            }
+
             $this->stockChanges()->whereNotNull('batch')->where('batch', $change->batch)->delete();
             $this->unsetRelation('stockPerLocation');
 
@@ -128,9 +141,15 @@ trait HasStock
         });
     }
 
-    /** Puts a new purchase in stock: in the only location there is, or without a location. */
+    /** Puts a new purchase in stock: in the only location there is, or without a location. Filament gets its spools here. */
     public function addPurchaseToStock(Purchase $purchase): void
     {
+        if ($this->isFilament()) {
+            $this->changeStock(fn () => $this->addSpools($purchase, $purchase->wholePackages(), $this->onlyLocationId()));
+
+            return;
+        }
+
         $this->changeStock(fn () => $this->stockChanges()->create([
             'type' => StockChangeType::Purchase,
             'purchase_id' => $purchase->id,
@@ -143,12 +162,22 @@ trait HasStock
     /** Puts a purchase that was just added in another location than the usual one. */
     public function placePurchase(Purchase $purchase, ?int $locationId): void
     {
-        $this->changeStock(fn () => $purchase->stockEntry()->update(['location_id' => $locationId]));
+        $this->changeStock(function () use ($purchase, $locationId) {
+            // Filament has one for each spool.
+            $purchase->stockEntry()->update(['location_id' => $locationId]);
+            $purchase->spools()->update(['location_id' => $locationId]);
+        });
     }
 
     /** Changes how much of a purchase came in. An amount of 0 means that it is about to be deleted. */
     public function correctPurchase(Purchase $purchase, float $quantity): void
     {
+        if ($this->isFilament()) {
+            $this->changeStock(fn () => $this->correctSpools($purchase, $quantity == 0 ? 0 : $purchase->wholePackages()));
+
+            return;
+        }
+
         $this->changeStock(function (string $batch) use ($purchase, $quantity) {
             $entry = $purchase->stockEntry()->sole();
             $used = round($entry->quantity - ($this->leftPerPurchase()[$purchase->id] ?? 0), 3);
@@ -206,6 +235,15 @@ trait HasStock
 
             // Every location with stock is one of its locations.
             $this->unsetRelation('stockPerLocation');
+
+            if ($this->isFilament()) {
+                // Its locations are where its spools are, so nobody has to choose them.
+                $this->locations()->sync($this->spoolLocationIds());
+                $this->unsetRelation('locations');
+
+                return;
+            }
+
             $this->locations()->syncWithoutDetaching($this->stockPerLocation->where('quantity', '!=', 0)->pluck('location_id')->filter()->all());
             $this->unsetRelation('locations');
         });
@@ -258,19 +296,22 @@ trait HasStock
             ->all();
     }
 
-    private function move(float $quantity, ?int $fromLocationId, ?int $toLocationId, ?string $reason, string $batch): void
+    private function move(float $quantity, ?int $fromLocationId, ?int $toLocationId, ?string $reason, string $batch, ?Spool $spool = null): void
     {
-        $this->record(StockChangeType::Move, -$quantity, $fromLocationId, $reason, $batch);
-        $this->record(StockChangeType::Move, $quantity, $toLocationId, $reason, $batch);
+        $this->record(StockChangeType::Move, 0 - $quantity, $fromLocationId, $reason, $batch, spool: $spool);
+        $this->record(StockChangeType::Move, $quantity, $toLocationId, $reason, $batch, spool: $spool);
     }
 
-    private function record(StockChangeType $type, float $quantity, ?int $locationId, ?string $reason, string $batch, ?int $purchaseId = null): void
+    private function record(StockChangeType $type, float $quantity, ?int $locationId, ?string $reason, ?string $batch, ?int $purchaseId = null, ?Spool $spool = null, ?Purchase $costPurchase = null, ?Project $project = null): void
     {
         $this->stockChanges()->create([
             'type' => $type,
             'quantity' => $quantity,
             'location_id' => $locationId,
             'purchase_id' => $purchaseId,
+            'spool_id' => $spool?->id,
+            'cost_purchase_id' => $costPurchase?->id,
+            'project_id' => $project?->id,
             'reason' => $reason,
             'batch' => $batch,
             'user_id' => auth()->id(),

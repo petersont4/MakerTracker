@@ -2,7 +2,7 @@
 
 Inventory management for a makerspace: tools, supplies, where they are and what they are used for.
 
-**Working now:** tools and supplies with their purchases, stock counts per location, the places they are kept with a map of the wall,
+**Working now:** tools and supplies with their purchases, stock counts per location, spools of filament, the places they are kept with a map of the wall,
 projects and the customers they are for, logins, accounts and site settings. The rest of the inventory is being built. The
 [milestones](https://github.com/petersont4/MakerTracker/milestones) show what is planned.
 
@@ -74,6 +74,23 @@ The **Stock history** tab shows every change, and can undo them. In the code, a 
 such: it is what all rows in `stock_changes` add up to, so make changes with the methods in
 `app/Models/Concerns/HasStock.php`.
 
+## Filament
+
+Each spool of filament is tracked on its own on the **Filament** page, with a number, how much is left and
+where it is. **Add spools** records a purchase, and makes a spool for each one that was bought.
+
+- **Log print** takes the grams of a print off a spool, for a project. A test or failed print without one is **Shrink**.
+- **Weigh** asks what the scale shows and subtracts the empty spool. Less than recorded is Shrink, and more is
+  added as found, at no cost.
+- **Move** changes the location of a spool, and **Mark as empty** saves what was still recorded as Shrink.
+
+What goes off a spool costs as much per gram as the most expensive spool of the same filament that has some
+left, whichever spool was used.
+
+What empty spools weigh is under **Settings > Filament brands**. A brand can have several, such as plastic and
+cardboard. In the code, a filament is a `Supply` with a brand, a material and a color, so it has purchases and
+a minimum stock like any other. Its stock only changes with the methods in `app/Models/Concerns/HasSpools.php`.
+
 ## Orders
 
 An order holds what was ordered, where, and what shipping and tax cost. Its items are **On order** until they are
@@ -124,12 +141,14 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 
 | Folder | What is in it |
 | --- | --- |
-| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Location` (a place things are kept), `Project`, `ProjectStatus` and `Customer` |
+| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (of filament), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `Project`, `ProjectStatus` and `Customer` |
 | `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
 | `app/Filament/Purchases` | What the tool and supply pages share: the fields, list and columns for purchases |
 | `app/Filament/Stock` | The Stock and Stock history tabs, and the Count, Shrink and Move buttons |
+| `app/Filament/Spools` | The list of spools, their buttons, and the fields of a filament |
 | `app/Filament/Orders` | What pages share about orders: the fields of an item, the Receive and Cancel buttons, and the On order column |
+| `app/Filament/Projects` | The Project field, for what something is used for |
 | `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |
 | `app/Filament/Locations` | What the tool and supply pages share: the Locations field, with its map |
 | `app/Filament/PhotoField.php` | The field to upload photos with |

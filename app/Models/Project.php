@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
 /** Something that is being made, for a customer or, without one, for yourself. */
@@ -54,6 +55,16 @@ class Project extends Model
     public function status(): BelongsTo
     {
         return $this->belongsTo(ProjectStatus::class, 'project_status_id');
+    }
+
+    /**
+     * What was used for it.
+     *
+     * @return HasMany<StockChange, $this>
+     */
+    public function stockChanges(): HasMany
+    {
+        return $this->hasMany(StockChange::class);
     }
 
     public function isComplete(): bool

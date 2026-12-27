@@ -8,11 +8,14 @@ use App\Filament\NumberField;
 use App\Filament\Purchases\FirstPurchaseSection;
 use App\Filament\Resources\PackageTypes\PackageTypeResource;
 use App\Filament\Resources\SupplyCategories\SupplyCategoryResource;
+use App\Filament\Spools\FilamentFields;
 use App\Models\PackageType;
+use App\Models\Supply;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
@@ -27,12 +30,17 @@ class SupplyForm
                     ->columns(2)
                     ->columnSpanFull()
                     ->schema([
+                        Group::make(FilamentFields::make())
+                            ->visible(self::isFilament(...))
+                            ->columns(2)
+                            ->columnSpanFull(),
                         TextInput::make('name')
                             ->required()
                             ->trim()
                             ->maxLength(255)
                             ->unique(ignoreRecord: true)
                             ->validationMessages(['unique' => 'There is already a supply with this name. Add a purchase to that one instead.'])
+                            ->hidden(self::isFilament(...))
                             ->columnSpanFull(),
                         Select::make('supply_category_id')
                             ->label('Category')
@@ -50,9 +58,12 @@ class SupplyForm
                             ->selectablePlaceholder(false)
                             ->required()
                             ->live()
-                            ->helperText(fn (string $operation) => $operation === 'edit'
-                                ? 'Changing this keeps the numbers in its purchases as they are.'
-                                : null),
+                            ->hidden(self::isFilament(...))
+                            ->helperText(fn (string $operation, Get $get) => match (true) {
+                                $operation === 'edit' => 'Changing this keeps the numbers in its purchases as they are.',
+                                self::unit($get('unit')) === Unit::Grams => 'Add 3D printer filament on the Filament page instead.',
+                                default => null,
+                            }),
                         Select::make('package_type_id')
                             ->label('Package type')
                             ->placeholder('None')
@@ -60,16 +71,18 @@ class SupplyForm
                             ->searchable()
                             ->preload()
                             ->live()
+                            ->hidden(self::isFilament(...))
                             ->createOptionForm([PackageTypeResource::nameField()])
                             ->createOptionModalHeading('New package type')
                             ->createOptionAction(fn (Action $action) => $action->label('New package type')),
                         NumberField::make('minimum_stock', decimals: fn () => 3)
                             ->label('Minimum stock')
                             ->helperText('The supply is marked as low when there is less than this.')
-                            ->suffix(fn (Get $get) => self::unit($get('unit'))->symbol())
+                            ->suffix(fn (Get $get, ?Supply $record) => (self::isFilament($record) ? Unit::Grams : self::unit($get('unit')))->symbol())
                             ->minValue(0)
                             ->columnSpanFull(),
-                        LocationField::make(),
+                        // Filament is where its spools are.
+                        LocationField::make()->hidden(self::isFilament(...)),
                         Textarea::make('notes')
                             ->autosize()
                             ->maxLength(5000)
@@ -81,6 +94,11 @@ class SupplyForm
                     goesInStock: true,
                 ),
             ]);
+    }
+
+    private static function isFilament(?Supply $record): bool
+    {
+        return $record?->isFilament() ?? false;
     }
 
     /** The form holds the unit as text or as a Unit, depending on where it came from. */

@@ -170,12 +170,13 @@ class StockActions
             ->required();
     }
 
-    private static function reason(): Select
+    /** Why something is gone. Every Shrink needs one. */
+    public static function reason(): Select
     {
         return ReusableTextSelect::make('reason', fn () => StockChange::query()
             ->where('type', StockChangeType::Shrink)
             ->whereNotNull('reason')
-            ->whereNot('reason', StockChange::COUNTED)
+            ->whereNotIn('reason', [StockChange::COUNTED, StockChange::WEIGHED, StockChange::EMPTIED])
             ->distinct()
             ->pluck('reason'), 'reason')
             ->validationMessages(['required' => 'Choose a reason, or add one with the + button.']);

@@ -6,6 +6,7 @@ use App\Models\Supply;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\On;
 
@@ -19,6 +20,13 @@ class StockRelationManager extends RelationManager
     protected static string $relationship = 'stockChanges';
 
     protected static ?string $title = 'Stock';
+
+    /** @param  Supply  $ownerRecord */
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        // Filament has the Spools tab instead.
+        return ! $ownerRecord->isFilament();
+    }
 
     /** Swaps the open window for the one that counts the same location. */
     #[On(StockActions::COUNT_INSTEAD)]

@@ -8,6 +8,7 @@ use App\Filament\Resources\Supplies\Pages\EditSupply;
 use App\Filament\Resources\Supplies\Pages\ListSupplies;
 use App\Filament\Resources\Supplies\Schemas\SupplyForm;
 use App\Filament\Resources\Supplies\Tables\SuppliesTable;
+use App\Filament\Spools\SpoolsRelationManager;
 use App\Filament\Stock\StockHistoryRelationManager;
 use App\Filament\Stock\StockRelationManager;
 use App\Models\Supply;
@@ -66,6 +67,7 @@ class SupplyResource extends Resource
     {
         return [
             StockRelationManager::class,
+            SpoolsRelationManager::class,
             PurchasesRelationManager::class,
             StockHistoryRelationManager::class,
         ];

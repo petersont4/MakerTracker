@@ -4,13 +4,13 @@ namespace App\Filament\Orders;
 
 use App\Enums\Unit;
 use App\Filament\Purchases\PurchaseFields;
+use App\Filament\Spools\FilamentFields;
 use App\Models\OrderItem;
 use App\Models\PackageType;
 use App\Models\Supply;
 use App\Models\Tool;
 use Closure;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
@@ -88,30 +88,33 @@ class OrderItemFields
             // What is in one package is usually the same as the last time.
             ->afterStateUpdated(fn (?string $state, Set $set) => $set('package_size', self::usualSize($state)))
             ->disabled(fn (mixed $record) => $record instanceof OrderItem && $record->isHandled())
-            ->noOptionsMessage('Use the + button to add a tool or supply.')
+            ->noOptionsMessage('Use the + button to add one.')
             ->noSearchResultsMessage('Not in the list yet. Use the + button to add it.')
             ->createOptionForm(self::newItemFields())
-            ->createOptionUsing(fn (array $data) => self::key($data['type'] === 'tool'
-                ? Tool::query()->create(Arr::only($data, 'name'))
-                : Supply::query()->create(Arr::only($data, ['name', 'unit', 'package_type_id']))))
-            ->createOptionModalHeading('New tool or supply')
-            ->createOptionAction(fn (Action $action) => $action->label('New tool or supply'))
+            ->createOptionUsing(fn (array $data) => self::key(match ($data['type']) {
+                'tool' => Tool::query()->create(Arr::only($data, 'name')),
+                'filament' => Supply::query()->create(Arr::except($data, 'type')),
+                default => Supply::query()->create(Arr::only($data, ['name', 'unit', 'package_type_id'])),
+            }))
+            ->createOptionModalHeading('New item')
+            ->createOptionAction(fn (Action $action) => $action->label('New item'))
             ->columnSpanFull();
     }
 
-    /** @return array<Field> */
+    /** @return array<Component> */
     private static function newItemFields(): array
     {
         $isSupply = fn (Get $get) => $get('type') === 'supply';
 
         return [
             Select::make('type')
-                ->options(['supply' => 'Supply', 'tool' => 'Tool'])
+                ->options(['supply' => 'Supply', 'filament' => 'Filament', 'tool' => 'Tool'])
                 ->default('supply')
                 ->selectablePlaceholder(false)
                 ->required()
                 ->live(),
             TextInput::make('name')
+                ->visible(fn (Get $get) => $get('type') !== 'filament')
                 ->required()
                 ->trim()
                 ->maxLength(255)
@@ -132,6 +135,11 @@ class OrderItemFields
                 ->options(fn () => PackageType::query()->orderBy('name')->pluck('name', 'id'))
                 ->searchable()
                 ->visible($isSupply),
+            // The brand, material and color make its name.
+            Group::make(FilamentFields::forNew())
+                ->model(Supply::class)
+                ->columns(2)
+                ->visible(fn (Get $get) => $get('type') === 'filament'),
         ];
     }
 
@@ -152,6 +160,8 @@ class OrderItemFields
 
         return $item?->purchasePackage() === null
             ? null
-            : $item->purchases()->latest('id')->value('package_size') ?? $item->orderItems()->latest('id')->value('package_size');
+            : $item->purchases()->latest('id')->value('package_size')
+                ?? $item->orderItems()->latest('id')->value('package_size')
+                ?? ($item instanceof Supply && $item->isFilament() ? FilamentFields::usualWeight() : null);
     }
 }
