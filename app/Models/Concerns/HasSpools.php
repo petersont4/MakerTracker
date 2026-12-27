@@ -7,6 +7,7 @@ use App\Exceptions\NotEnoughStock;
 use App\Models\EmptySpool;
 use App\Models\FilamentBrand;
 use App\Models\FilamentMaterial;
+use App\Models\Project;
 use App\Models\Purchase;
 use App\Models\Spool;
 use App\Models\StockChange;
@@ -70,16 +71,16 @@ trait HasSpools
     }
 
     /** Takes what was used off a spool. */
-    public function useFromSpool(Spool $spool, float $quantity, ?string $reason = null): void
+    public function useFromSpool(Spool $spool, float $quantity, ?string $reason = null, ?Project $project = null): void
     {
-        $this->changeStock(function (string $batch) use ($spool, $quantity, $reason) {
+        $this->changeStock(function (string $batch) use ($spool, $quantity, $reason, $project) {
             $spool = $this->currentSpool($spool);
 
             if ($quantity > $spool->left()) {
                 throw new NotEnoughStock("Only {$spool->formattedLeft()} is left in this {$this->container()}.");
             }
 
-            $this->takeOffSpool($spool, $quantity, StockChangeType::Used, $reason, $batch);
+            $this->takeOffSpool($spool, $quantity, StockChangeType::Used, $reason, $batch, $project);
         });
     }
 
@@ -156,18 +157,18 @@ trait HasSpools
      * What was bought goes first, and what was found after that. All of it costs as much as the
      * most expensive spool of this supply that has some left, whichever spool it came from.
      */
-    private function takeOffSpool(Spool $spool, float $quantity, StockChangeType $type, ?string $reason, string $batch): void
+    private function takeOffSpool(Spool $spool, float $quantity, StockChangeType $type, ?string $reason, string $batch, ?Project $project = null): void
     {
         $costPurchase = $this->mostExpensivePurchaseLeft();
         $bought = min($quantity, $this->leftOfPurchase($spool));
         $found = round($quantity - $bought, 3);
 
         if ($bought > 0) {
-            $this->record($type, -$bought, $spool->location_id, $reason, $batch, $spool->purchase_id, $spool, $costPurchase);
+            $this->record($type, -$bought, $spool->location_id, $reason, $batch, $spool->purchase_id, $spool, $costPurchase, $project);
         }
 
         if ($found > 0) {
-            $this->record($type, -$found, $spool->location_id, $reason, $batch, spool: $spool, costPurchase: $costPurchase);
+            $this->record($type, -$found, $spool->location_id, $reason, $batch, spool: $spool, costPurchase: $costPurchase, project: $project);
         }
     }
 

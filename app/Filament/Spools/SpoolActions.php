@@ -6,12 +6,15 @@ use App\Enums\Unit;
 use App\Exceptions\NotEnoughStock;
 use App\Filament\Locations\LocationField;
 use App\Filament\NumberField;
+use App\Filament\Projects\ProjectSelect;
 use App\Filament\Resources\FilamentBrands\FilamentBrandResource;
 use App\Filament\Stock\StockActions;
 use App\Models\EmptySpool;
+use App\Models\Project;
 use App\Models\Spool;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -33,14 +36,18 @@ class SpoolActions
 
     public static function logPrint(): Action
     {
-        return self::takeOut('logPrint', 'Log print', Heroicon::OutlinedPrinter, 'Filament used', 'Print', 'What you printed (optional)', 'Print logged')
+        return self::takeOut('logPrint', 'Log print', Heroicon::OutlinedPrinter, 'Filament used', 'Print logged', TextInput::make('reason')
+            ->label('Print')
+            ->placeholder('What you printed (optional)')
+            ->trim()
+            ->maxLength(255))
             ->visible(fn (Spool $record) => $record->supply->isFilament());
     }
 
-    /** The same as logPrint, for wire, resin and so on. */
+    /** The same as logPrint, for wire, resin and so on. What isn't for a project is Shrink, which Count saves. */
     public static function use(): Action
     {
-        return self::takeOut('use', 'Use', Heroicon::OutlinedMinusCircle, 'Amount used', 'Used for', 'What you used it for (optional)', 'Use saved')
+        return self::takeOut('use', 'Use', Heroicon::OutlinedMinusCircle, 'Amount used', 'Use saved', ProjectSelect::make()->required())
             ->hidden(fn (Spool $record) => $record->supply->isFilament());
     }
 
@@ -161,7 +168,7 @@ class SpoolActions
             });
     }
 
-    private static function takeOut(string $name, string $label, Heroicon $icon, string $amountLabel, string $reasonLabel, string $reasonPlaceholder, string $doneTitle): Action
+    private static function takeOut(string $name, string $label, Heroicon $icon, string $amountLabel, string $doneTitle, Field $usedFor): Action
     {
         return self::make($name, $label, $icon)
             ->schema(fn (Spool $record) => [
@@ -172,15 +179,11 @@ class SpoolActions
                     ->rule('gt:0')
                     ->autofocus()
                     ->required(),
-                TextInput::make('reason')
-                    ->label($reasonLabel)
-                    ->placeholder($reasonPlaceholder)
-                    ->trim()
-                    ->maxLength(255),
+                $usedFor,
             ])
             ->action(function (Action $action, Component $livewire, Spool $record, array $data) use ($doneTitle) {
                 try {
-                    $record->supply->useFromSpool($record, (float) $data['quantity'], $data['reason'] ?? null);
+                    $record->supply->useFromSpool($record, (float) $data['quantity'], $data['reason'] ?? null, Project::query()->find($data['project_id'] ?? null));
                 } catch (NotEnoughStock $exception) {
                     self::offerToCorrect($record, $exception->getMessage());
                     $action->halt();

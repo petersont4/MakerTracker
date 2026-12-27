@@ -78,7 +78,7 @@ such: it is what all rows in `stock_changes` add up to, so make changes with the
 
 What is measured by weight, length or volume, such as wire and resin, is never divided over locations. Each roll
 or bottle has its own number, amount left and location. They are on a tab on the page of the supply, named after
-its package type, with **Use**, **Count** and **Move**. Something bought loose, such as 12 ft of wire, is one roll.
+its package type, with **Use** (for a project), **Count** and **Move**. Something bought loose, such as 12 ft of wire, is one roll.
 In the code, each one is a `Spool`, and `app/Models/Concerns/HasSpools.php` has the methods to change them.
 
 ## Filament
@@ -154,6 +154,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 | `app/Filament/Stock` | The Stock and Stock history tabs, and the Count, Shrink and Move buttons |
 | `app/Filament/Spools` | The lists of spools, rolls and bottles, their buttons, and the fields of a filament |
 | `app/Filament/Orders` | What pages share about orders: the fields of an item, the Receive and Cancel buttons, and the On order column |
+| `app/Filament/Projects` | The Project field, for what something is used for |
 | `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |
 | `app/Filament/Locations` | What the tool and supply pages share: the Locations field, with its map |
 | `app/Filament/PhotoField.php` | The field to upload photos with |

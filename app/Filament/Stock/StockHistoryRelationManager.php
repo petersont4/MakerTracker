@@ -2,6 +2,7 @@
 
 namespace App\Filament\Stock;
 
+use App\Filament\Resources\Projects\ProjectResource;
 use App\Filament\Resources\Spools\SpoolResource;
 use App\Models\Spool;
 use App\Models\StockChange;
@@ -31,7 +32,7 @@ class StockHistoryRelationManager extends RelationManager
     {
         return $table
             ->modelLabel('change')
-            ->modifyQueryUsing(fn ($query) => $query->with(['location.parent.parent', 'purchase.supply.purchases', 'costPurchase.supply.purchases', 'user', 'spool']))
+            ->modifyQueryUsing(fn ($query) => $query->with(['location.parent.parent', 'purchase.supply.purchases', 'costPurchase.supply.purchases', 'user', 'spool', 'project']))
             ->defaultSort(fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'))
             ->columns([
                 TextColumn::make('created_at')
@@ -53,6 +54,10 @@ class StockHistoryRelationManager extends RelationManager
                 TextColumn::make('cost')
                     ->state(fn (StockChange $record) => $record->cost() === null ? null : Money::perUnit($record->cost()))
                     ->placeholder(fn (StockChange $record) => $record->canHaveCost() ? 'Unknown' : null),
+                TextColumn::make('project.name')
+                    ->url(fn (StockChange $record) => $record->project_id === null ? null : ProjectResource::getUrl('edit', ['record' => $record->project_id]))
+                    ->wrap()
+                    ->visible(fn () => $this->supply()->hasSpools() && ! $this->supply()->isFilament()),
                 TextColumn::make('reason')
                     ->wrap(),
                 TextColumn::make('user.name')

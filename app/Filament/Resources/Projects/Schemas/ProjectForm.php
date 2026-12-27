@@ -25,22 +25,8 @@ class ProjectForm
                     ->columns(2)
                     ->columnSpanFull()
                     ->schema([
-                        TextInput::make('name')
-                            ->required()
-                            ->trim()
-                            ->maxLength(255)
-                            ->columnSpanFull(),
-                        Select::make('customer_id')
-                            ->label('Customer')
-                            ->placeholder(Project::NO_CUSTOMER)
-                            ->relationship('customer', 'name')
-                            // Filled in already when the project is added from the page of a customer.
-                            ->default(fn () => Customer::query()->whereKey(request()->integer('customer'))->value('id'))
-                            ->searchable()
-                            ->preload()
-                            ->createOptionForm(CustomerForm::fields())
-                            ->createOptionModalHeading('New customer')
-                            ->createOptionAction(fn (Action $action) => $action->label('New customer')),
+                        self::name(),
+                        self::customer(),
                         Select::make('project_status_id')
                             ->label('Status')
                             ->relationship('status', 'name', fn (Builder $query) => $query->orderBy('position'))
@@ -60,5 +46,29 @@ class ProjectForm
                             ->columnSpanFull(),
                     ]),
             ]);
+    }
+
+    public static function name(): TextInput
+    {
+        return TextInput::make('name')
+            ->required()
+            ->trim()
+            ->maxLength(255)
+            ->columnSpanFull();
+    }
+
+    public static function customer(): Select
+    {
+        return Select::make('customer_id')
+            ->label('Customer')
+            ->placeholder(Project::NO_CUSTOMER)
+            ->relationship('customer', 'name')
+            // Filled in already when the project is added from the page of a customer.
+            ->default(fn () => Customer::query()->whereKey(request()->integer('customer'))->value('id'))
+            ->searchable()
+            ->preload()
+            ->createOptionForm(CustomerForm::fields())
+            ->createOptionModalHeading('New customer')
+            ->createOptionAction(fn (Action $action) => $action->label('New customer'));
     }
 }

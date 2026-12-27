@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\StockChangeType;
 use App\Enums\Unit;
+use App\Filament\Resources\Projects\Pages\EditProject;
 use App\Filament\Resources\Spools\Pages\ListSpools;
 use App\Filament\Resources\Spools\Pages\ViewSpool;
 use App\Filament\Resources\Supplies\Pages\CreateSupply;
@@ -11,15 +12,20 @@ use App\Filament\Resources\Supplies\Pages\EditSupply;
 use App\Filament\Resources\Supplies\Pages\ListSupplies;
 use App\Filament\Spools\SpoolActions;
 use App\Filament\Spools\SpoolsRelationManager;
+use App\Filament\Stock\StockHistoryRelationManager;
 use App\Filament\Stock\StockRelationManager;
+use App\Models\Customer;
 use App\Models\Location;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PackageType;
+use App\Models\Project;
+use App\Models\ProjectStatus;
 use App\Models\Purchase;
 use App\Models\Spool;
 use App\Models\Supply;
 use App\Models\User;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
@@ -96,8 +102,17 @@ class RollsAndBottlesTest extends TestCase
         $dear = $this->buy($supply, 1, 500, 25);
         [$first, $second] = $supply->spools()->orderBy('id')->get()->all();
 
+        $project = Project::factory()->create();
+        $complete = Project::factory()->for(ProjectStatus::query()->where('is_complete', true)->sole(), 'status')->create();
+
+        foreach ([[null, 'required'], [$complete->id, 'in']] as [$id, $rule]) {
+            $this->tab($supply)
+                ->callAction(TestAction::make('use')->table($first), ['quantity' => 100.5, 'project_id' => $id])
+                ->assertHasFormErrors(['project_id' => $rule]);
+        }
+
         $this->tab($supply)
-            ->callAction(TestAction::make('use')->table($first), ['quantity' => 100.5, 'reason' => 'Miniature'])
+            ->callAction(TestAction::make('use')->table($first), ['quantity' => 100.5, 'project_id' => $project->id])
             ->assertHasNoFormErrors()
             ->assertActionHidden(TestAction::make('weigh')->table($first))
             ->assertActionHidden(TestAction::make('logPrint')->table($first));
@@ -105,7 +120,8 @@ class RollsAndBottlesTest extends TestCase
 
         // The highest cost, as with filament.
         $used = $first->stockChanges()->where('type', StockChangeType::Used)->sole();
-        $this->assertSame($dear->id, $used->cost_purchase_id);
+        $this->assertSame([$dear->id, $project->id], [$used->cost_purchase_id, $used->project_id]);
+        Livewire::test(StockHistoryRelationManager::class, ['ownerRecord' => $first->fresh(), 'pageClass' => ViewSpool::class])->assertSee($project->name);
         $this->assertEqualsWithDelta(5.025, $used->cost(), 0.0001);
 
         $this->tab($supply)
@@ -126,12 +142,13 @@ class RollsAndBottlesTest extends TestCase
     {
         $this->buy($supply = $this->supply(), 1, 100);
         $spool = $supply->spools()->sole();
+        $project = Project::factory()->create();
 
         foreach ([
             [$this->tab($supply), TestAction::make('use')->table($spool)],
             [Livewire::test(ViewSpool::class, ['record' => $spool->id]), 'use'],
         ] as $index => [$page, $action]) {
-            $page->callAction($action, ['quantity' => 500])
+            $page->callAction($action, ['quantity' => 500, 'project_id' => $project->id])
                 ->assertNotified('Not saved')
                 ->dispatch(SpoolActions::CORRECT_INSTEAD, spool: $spool->id)
                 ->fillForm(['quantity' => 120 + $index])
@@ -139,6 +156,35 @@ class RollsAndBottlesTest extends TestCase
                 ->assertHasNoFormErrors();
             $this->assertSame(120.0 + $index, $spool->left());
         }
+    }
+
+    public function test_a_new_project_can_be_added_while_using_something(): void
+    {
+        $this->buy($supply = $this->supply(), 1, 100);
+        $spool = $supply->spools()->sole();
+        $customer = Customer::factory()->create();
+
+        $this->tab($supply)
+            ->mountAction(TestAction::make('use')->table($spool))
+            ->mountAction(TestAction::make('createOption')->schemaComponent('project_id'))
+            ->fillForm(['name' => 'Night light', 'customer_id' => $customer->id])
+            ->callMountedAction()
+            ->assertHasNoFormErrors()
+            ->fillForm(['quantity' => 10])
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $project = Project::query()->sole();
+        $this->assertSame(['Night light', $customer->id, false], [$project->name, $project->customer_id, $project->isComplete()]);
+        $change = $project->stockChanges()->sole();
+        $this->assertSame([-10.0, $spool->id], [$change->quantity, $change->spool_id]);
+
+        // It stays while something is used for it.
+        $page = fn () => Livewire::test(EditProject::class, ['record' => $project->id]);
+        $page()->assertActionDisabled(DeleteAction::class);
+        $supply->undoStockChange($change);
+        $page()->callAction(DeleteAction::class);
+        $this->assertModelMissing($project);
     }
 
     public function test_a_roll_moves_as_a_whole(): void

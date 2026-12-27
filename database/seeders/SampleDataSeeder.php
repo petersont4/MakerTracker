@@ -38,6 +38,7 @@ class SampleDataSeeder extends Seeder
         }
 
         $this->accounts();
+        $this->projects();
         // The places come first, because the tools and supplies are kept in them.
         $this->wallBoards();
         $this->shelving();
@@ -46,7 +47,6 @@ class SampleDataSeeder extends Seeder
         $this->supplies();
         $this->filament();
         $this->orders();
-        $this->projects();
     }
 
     /** Nobody can log in with these: their passwords are random. */
@@ -247,9 +247,9 @@ class SampleDataSeeder extends Seeder
 
         // Each roll and bottle is tracked on its own.
         $wire = Supply::query()->where('name', 'Hookup wire 22 AWG, red')->sole();
-        $wire->useFromSpool($wire->spools()->orderBy('id')->first(), 6.5, 'LED strip');
+        $wire->useFromSpool($wire->spools()->orderBy('id')->first(), 6.5, project: Project::query()->where('name', 'Desk lamp with dimmer')->sole());
         $resin = Supply::query()->where('name', 'Standard resin, gray')->sole();
-        $resin->useFromSpool($resin->spools()->sole(), 350, 'Miniatures');
+        $resin->useFromSpool($resin->spools()->sole(), 350, project: Project::query()->where('name', 'Replacement drawer handles')->sole());
 
         foreach (['M2 x 12 hex socket head screw' => 100, 'Resistor 220 ohm' => 50, 'ESP32 development board' => 3] as $name => $minimum) {
             Supply::query()->where('name', $name)->update(['minimum_stock' => $minimum]);
