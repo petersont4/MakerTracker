@@ -39,7 +39,7 @@ class PurchasesRelationManager extends RelationManager
                     ->label('Location')
                     ->placeholder('None')
                     ->options(fn () => LocationField::options())
-                    ->default(fn () => $this->getOwnerRecord()->onlyLocationId())
+                    ->default(fn () => $this->getOwnerRecord()->usualLocationId())
                     ->searchable()
                     // After that, stock is moved on the Stock tab.
                     ->visible(fn (string $operation) => $operation === 'create' && $this->getOwnerRecord() instanceof Supply),

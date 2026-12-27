@@ -145,7 +145,7 @@ trait HasStock
     public function addPurchaseToStock(Purchase $purchase): void
     {
         if ($this->hasSpools()) {
-            $this->changeStock(fn () => $this->addSpools($purchase, $purchase->containerCount(), $this->onlyLocationId()));
+            $this->changeStock(fn () => $this->addSpools($purchase, $purchase->containerCount(), $this->usualLocationId()));
 
             return;
         }
@@ -153,7 +153,7 @@ trait HasStock
         $this->changeStock(fn () => $this->stockChanges()->create([
             'type' => StockChangeType::Purchase,
             'purchase_id' => $purchase->id,
-            'location_id' => $this->onlyLocationId(),
+            'location_id' => $this->usualLocationId(),
             'quantity' => $purchase->totalQuantity(),
             'user_id' => auth()->id(),
         ]));
@@ -166,6 +166,11 @@ trait HasStock
             // There is one for each spool, roll or bottle.
             $purchase->stockEntry()->update(['location_id' => $locationId]);
             $purchase->spools()->update(['location_id' => $locationId]);
+
+            // The next ones probably go there too.
+            if ($this->hasSpools() && $this->usual_location_id === null) {
+                $this->update(['usual_location_id' => $locationId]);
+            }
         });
     }
 
@@ -237,9 +242,7 @@ trait HasStock
             $this->unsetRelation('stockPerLocation');
 
             if ($this->hasSpools()) {
-                // Its locations are where its spools are, so nobody has to choose them.
-                $this->locations()->sync($this->spoolLocationIds());
-                $this->unsetRelation('locations');
+                $this->syncSpoolLocations();
 
                 return;
             }

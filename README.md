@@ -79,13 +79,14 @@ such: it is what all rows in `stock_changes` add up to, so make changes with the
 What is measured by weight, length or volume, such as wire and resin, is never divided over locations. Each roll
 or bottle has its own number, amount left and location. They are on a tab on the page of the supply, named after
 its package type, with **Use** (for a project), **Count** and **Move**. Something bought loose, such as 12 ft of wire, is one roll.
+The location of the supply itself is only where new ones go.
 In the code, each one is a `Spool`, and `app/Models/Concerns/HasSpools.php` has the methods to change them.
 
 ## Filament
 
 Filament works the same way, with a few extras. Each spool of it is on the **Filament** page. **Add spools** records a purchase, and makes a spool for each one that was bought.
 
-- **Log print** takes the grams of a print off a spool.
+- **Log print** takes the grams of a print off a spool, for a project. A test or failed print without one is **Shrink**.
 - **Weigh** asks what the scale shows and subtracts the empty spool. Less than recorded is Shrink, and more is
   added as found, at no cost.
 - **Move** changes the location of a spool, and **Mark as empty** saves what was still recorded as Shrink.

@@ -32,6 +32,7 @@ class EditSupply extends EditRecord
     #[On(StockActions::CHANGED)]
     public function showNewStock(): void
     {
+        $this->data['usual_location_id'] ??= $this->getRecord()->usual_location_id;
         $this->data['locations'] = collect($this->data['locations'] ?? [])
             ->merge($this->getRecord()->stockPerLocation->where('quantity', '!=', 0)->pluck('location_id')->filter())
             ->map(fn (int|string $id) => (string) $id)

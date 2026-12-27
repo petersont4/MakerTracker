@@ -28,6 +28,12 @@ trait HasLocations
             ->values();
     }
 
+    /** Where a new one goes, unless another location is chosen. */
+    public function usualLocationId(): ?int
+    {
+        return $this->onlyLocationId();
+    }
+
     /** The location, when there is one and no other. */
     public function onlyLocationId(): ?int
     {

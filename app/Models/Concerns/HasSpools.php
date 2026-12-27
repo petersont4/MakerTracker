@@ -73,15 +73,13 @@ trait HasSpools
     /** Takes what was used off a spool. */
     public function useFromSpool(Spool $spool, float $quantity, ?string $reason = null, ?Project $project = null): void
     {
-        $this->changeStock(function (string $batch) use ($spool, $quantity, $reason, $project) {
-            $spool = $this->currentSpool($spool);
+        $this->takeOffCurrentSpool($spool, $quantity, StockChangeType::Used, $reason, $project);
+    }
 
-            if ($quantity > $spool->left()) {
-                throw new NotEnoughStock("Only {$spool->formattedLeft()} is left in this {$this->container()}.");
-            }
-
-            $this->takeOffSpool($spool, $quantity, StockChangeType::Used, $reason, $batch, $project);
-        });
+    /** Takes some off a spool without a project. */
+    public function shrinkSpool(Spool $spool, float $quantity, ?string $reason = null): void
+    {
+        $this->takeOffCurrentSpool($spool, $quantity, StockChangeType::Shrink, $reason);
     }
 
     /**
@@ -151,6 +149,19 @@ trait HasSpools
         });
 
         return $difference;
+    }
+
+    private function takeOffCurrentSpool(Spool $spool, float $quantity, StockChangeType $type, ?string $reason, ?Project $project = null): void
+    {
+        $this->changeStock(function (string $batch) use ($spool, $quantity, $type, $reason, $project) {
+            $spool = $this->currentSpool($spool);
+
+            if ($quantity > $spool->left()) {
+                throw new NotEnoughStock("Only {$spool->formattedLeft()} is left in this {$this->container()}.");
+            }
+
+            $this->takeOffSpool($spool, $quantity, $type, $reason, $batch, $project);
+        });
     }
 
     /**
@@ -260,10 +271,13 @@ trait HasSpools
         $changes->each->delete();
     }
 
-    /** @return list<int> The locations of its spools that aren't empty. */
-    private function spoolLocationIds(): array
+    /** Its locations are where its spools are, so nobody has to choose them. When nothing is left, it is the usual one. */
+    private function syncSpoolLocations(): void
     {
-        return $this->spools()->notEmpty()->whereNotNull('location_id')->distinct()->pluck('location_id')->all();
+        $ids = $this->spools()->notEmpty()->whereNotNull('location_id')->distinct()->pluck('location_id')->all();
+
+        $this->locations()->sync($ids === [] ? array_filter([$this->usual_location_id]) : $ids);
+        $this->unsetRelation('locations');
     }
 
     private function refuseSpools(): void

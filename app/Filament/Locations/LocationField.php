@@ -49,6 +49,24 @@ class LocationField
         ])->columnSpanFull();
     }
 
+    /** For what has a location for each spool, roll or bottle: where the new ones go. */
+    public static function usual(): Component
+    {
+        return Group::make([
+            Select::make('usual_location_id')
+                ->label('Location')
+                ->placeholder('None')
+                ->options(fn () => self::options())
+                ->searchable()
+                ->noOptionsMessage('There are no locations yet. Add them on the Locations page.')
+                ->helperText('New ones go here. After that, each one can be moved on its own.')
+                ->live(),
+            View::make('filament.location-preview')
+                ->visible(fn (Get $get) => $get('usual_location_id') !== null)
+                ->viewData(fn (Get $get) => ['locations' => Location::query()->with('parent.parent')->findMany([$get('usual_location_id')])]),
+        ])->columnSpanFull();
+    }
+
     /**
      * The full names to choose from, by id.
      *

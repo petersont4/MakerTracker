@@ -55,8 +55,9 @@ class ViewSpool extends ViewRecord
     {
         return [
             SpoolActions::logPrint(),
-            SpoolActions::weigh(),
             SpoolActions::use(),
+            SpoolActions::shrink(),
+            SpoolActions::weigh(),
             SpoolActions::count(),
             SpoolActions::move(),
             SpoolActions::finish(),

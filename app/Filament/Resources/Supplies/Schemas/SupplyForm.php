@@ -88,8 +88,8 @@ class SupplyForm
                             ->suffix(fn (Get $get, ?Supply $record) => (self::isFilament($record) ? Unit::Grams : self::unit($get('unit')))->symbol())
                             ->minValue(0)
                             ->columnSpanFull(),
-                        // Each spool, roll or bottle has a location of its own.
-                        LocationField::make()->hidden(fn (Get $get, ?Supply $record) => self::isFilament($record) || ! self::unit($get('unit'))->isWhole()),
+                        LocationField::make()->hidden(self::hasSpools(...)),
+                        LocationField::usual()->visible(self::hasSpools(...)),
                         Textarea::make('notes')
                             ->autosize()
                             ->maxLength(5000)
@@ -106,6 +106,12 @@ class SupplyForm
     private static function isFilament(?Supply $record): bool
     {
         return $record?->isFilament() ?? false;
+    }
+
+    /** Whether each spool, roll or bottle has a location of its own. */
+    private static function hasSpools(Get $get, ?Supply $record): bool
+    {
+        return self::isFilament($record) || ! self::unit($get('unit'))->isWhole();
     }
 
     /** The form holds the unit as text or as a Unit, depending on where it came from. */

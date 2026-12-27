@@ -36,19 +36,33 @@ class SpoolActions
 
     public static function logPrint(): Action
     {
-        return self::takeOut('logPrint', 'Log print', Heroicon::OutlinedPrinter, 'Filament used', 'Print logged', TextInput::make('reason')
-            ->label('Print')
-            ->placeholder('What you printed (optional)')
-            ->trim()
-            ->maxLength(255))
+        return self::takeOut('logPrint', 'Log print', Heroicon::OutlinedPrinter, 'Filament used', 'Print logged', [
+            ProjectSelect::make()->required(),
+            TextInput::make('reason')
+                ->label('Print')
+                ->placeholder('What you printed (optional)')
+                ->trim()
+                ->maxLength(255),
+        ], self::useForProject(...))
             ->visible(fn (Spool $record) => $record->supply->isFilament());
     }
 
-    /** The same as logPrint, for wire, resin and so on. What isn't for a project is Shrink, which Count saves. */
+    /** The same as logPrint, for wire, resin and so on. */
     public static function use(): Action
     {
-        return self::takeOut('use', 'Use', Heroicon::OutlinedMinusCircle, 'Amount used', 'Use saved', ProjectSelect::make()->required())
+        return self::takeOut('use', 'Use', Heroicon::OutlinedScissors, 'Amount used', 'Use saved', [
+            ProjectSelect::make()->required(),
+        ], self::useForProject(...))
             ->hidden(fn (Spool $record) => $record->supply->isFilament());
+    }
+
+    /** What isn't for a project, such as a test print. */
+    public static function shrink(): Action
+    {
+        return self::takeOut('shrink', 'Shrink', Heroicon::OutlinedMinusCircle, 'Quantity', 'Shrink saved', [
+            StockActions::reason()->required(),
+        ], fn (Spool $spool, array $data) => $spool->supply->shrinkSpool($spool, (float) $data['quantity'], $data['reason']))
+            ->modalDescription(fn (Spool $record) => 'Takes some out without a project, such as '.($record->supply->isFilament() ? 'a test or failed print.' : 'what was spilled or lost.'));
     }
 
     public static function weigh(): Action
@@ -168,22 +182,26 @@ class SpoolActions
             });
     }
 
-    private static function takeOut(string $name, string $label, Heroicon $icon, string $amountLabel, string $doneTitle, Field $usedFor): Action
+    /**
+     * @param  array<Field>  $fields  What to ask besides the quantity.
+     * @param  Closure(Spool, array<string, mixed>): void  $take
+     */
+    private static function takeOut(string $name, string $label, Heroicon $icon, string $quantityLabel, string $doneTitle, array $fields, Closure $take): Action
     {
         return self::make($name, $label, $icon)
             ->schema(fn (Spool $record) => [
                 NumberField::make('quantity', decimals: fn () => 3)
-                    ->label($amountLabel)
+                    ->label($quantityLabel)
                     ->suffix($record->supply->unit->symbol())
                     ->helperText("{$record->formattedLeft()} left.")
                     ->rule('gt:0')
                     ->autofocus()
                     ->required(),
-                $usedFor,
+                ...$fields,
             ])
-            ->action(function (Action $action, Component $livewire, Spool $record, array $data) use ($doneTitle) {
+            ->action(function (Action $action, Component $livewire, Spool $record, array $data) use ($doneTitle, $take) {
                 try {
-                    $record->supply->useFromSpool($record, (float) $data['quantity'], $data['reason'] ?? null, Project::query()->find($data['project_id'] ?? null));
+                    $take($record, $data);
                 } catch (NotEnoughStock $exception) {
                     self::offerToCorrect($record, $exception->getMessage());
                     $action->halt();
@@ -202,6 +220,12 @@ class SpoolActions
             $difference > 0 => $unit->format($difference).' added as found.',
             default => 'It matches what was recorded.',
         };
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private static function useForProject(Spool $spool, array $data): void
+    {
+        $spool->supply->useFromSpool($spool, (float) $data['quantity'], $data['reason'] ?? null, Project::query()->findOrFail($data['project_id']));
     }
 
     private static function make(string $name, string $label, Heroicon $icon): Action

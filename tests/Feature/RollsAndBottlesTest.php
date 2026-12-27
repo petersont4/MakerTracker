@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\StockChangeType;
 use App\Enums\Unit;
+use App\Filament\Purchases\PurchasesRelationManager;
 use App\Filament\Resources\Projects\Pages\EditProject;
 use App\Filament\Resources\Spools\Pages\ListSpools;
 use App\Filament\Resources\Spools\Pages\ViewSpool;
@@ -12,6 +13,7 @@ use App\Filament\Resources\Supplies\Pages\EditSupply;
 use App\Filament\Resources\Supplies\Pages\ListSupplies;
 use App\Filament\Spools\SpoolActions;
 use App\Filament\Spools\SpoolsRelationManager;
+use App\Filament\Stock\StockActions;
 use App\Filament\Stock\StockHistoryRelationManager;
 use App\Filament\Stock\StockRelationManager;
 use App\Models\Customer;
@@ -25,6 +27,7 @@ use App\Models\Purchase;
 use App\Models\Spool;
 use App\Models\Supply;
 use App\Models\User;
+use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -220,20 +223,59 @@ class RollsAndBottlesTest extends TestCase
             ->assertDontSee('Empty spool');
     }
 
-    public function test_a_new_supply_puts_its_first_rolls_in_the_chosen_location(): void
+    public function test_every_supply_has_a_location_where_its_new_rolls_go(): void
     {
         Livewire::test(CreateSupply::class)
+            ->assertFormFieldVisible('locations')
+            ->assertFormFieldHidden('usual_location_id')
             ->fillForm(['name' => 'Red wire', 'unit' => Unit::Feet->value, 'package_type_id' => PackageType::query()->where('name', 'spool')->sole()->id])
             ->assertFormFieldHidden('locations')
-            ->fillForm(['purchase.packages' => 2, 'purchase.package_size' => 100, 'purchase.location_id' => $this->drawer->id])
+            ->fillForm(['usual_location_id' => $this->drawer->id, 'purchase.packages' => 2, 'purchase.package_size' => 100])
+            ->assertFormFieldHidden('purchase.location_id')
             ->call('create')
             ->assertHasNoFormErrors();
 
         $supply = Supply::query()->where('name', 'Red wire')->sole();
-        $this->assertSame([$this->drawer->id, $this->drawer->id], $supply->spools()->pluck('location_id')->all());
+        $locations = fn () => $supply->spools()->orderBy('id')->pluck('location_id')->all();
+        $this->assertSame([$this->drawer->id, $this->drawer->id], $locations());
 
-        Livewire::test(EditSupply::class, ['record' => $supply->id])->assertFormFieldHidden('locations');
+        // It is filled in for the next ones, which can still go somewhere else.
+        $purchases = fn () => Livewire::test(PurchasesRelationManager::class, ['ownerRecord' => $supply->fresh(), 'pageClass' => EditSupply::class])
+            ->mountAction(TestAction::make(CreateAction::class)->table())
+            ->fillForm(['packages' => 1, 'package_size' => 100]);
+        $purchases()->callMountedAction()->assertHasNoFormErrors();
+        $purchases()->fillForm(['location_id' => $this->shelf->id])->callMountedAction()->assertHasNoFormErrors();
+        $this->assertSame([$this->drawer->id, $this->drawer->id, $this->drawer->id, $this->shelf->id], $locations());
+        $this->assertSame($this->drawer->id, $supply->fresh()->usual_location_id);
+
+        // Changing it leaves the rolls where they are.
+        Livewire::test(EditSupply::class, ['record' => $supply->id])
+            ->assertFormFieldVisible('usual_location_id')
+            ->fillForm(['usual_location_id' => $this->shelf->id])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertSame([$this->drawer->id, $this->drawer->id, $this->drawer->id, $this->shelf->id], $locations());
         Livewire::test(ListSupplies::class)->assertActionHidden(TestAction::make('count')->table($supply));
+    }
+
+    public function test_the_first_location_of_a_roll_becomes_the_usual_one(): void
+    {
+        $supply = $this->supply();
+        $page = Livewire::test(EditSupply::class, ['record' => $supply->id])->assertSchemaStateSet(['usual_location_id' => null]);
+        $this->buy($supply, 1, 100);
+
+        // Saving the page that was open already doesn't empty it.
+        $page->dispatch(StockActions::CHANGED)->call('save')->assertHasNoFormErrors();
+        $this->assertSame($this->shelf->id, $supply->fresh()->usual_location_id);
+    }
+
+    public function test_a_supply_without_rolls_is_still_at_its_location(): void
+    {
+        $supply = Supply::factory()->create(['unit' => Unit::Feet, 'usual_location_id' => $this->shelf->id]);
+        $this->assertSame([$this->shelf->id], $supply->locations()->pluck('locations.id')->all());
+
+        $supply->update(['usual_location_id' => $this->drawer->id]);
+        $this->assertSame([$this->drawer->id], $supply->locations()->pluck('locations.id')->all());
     }
 
     public function test_a_supply_with_purchases_stays_in_pieces_or_measured(): void

@@ -133,7 +133,7 @@ class OrderActions
             ->default($items->map(fn (OrderItem $item) => [
                 'order_item_id' => $item->id,
                 'packages' => $item->packagesOnOrder(),
-                'location_id' => $item->item()->onlyLocationId(),
+                'location_id' => $item->item()->usualLocationId(),
             ])->values()->all())
             ->addable(false)
             ->reorderable(false)
