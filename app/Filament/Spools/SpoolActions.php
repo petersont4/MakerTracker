@@ -6,12 +6,15 @@ use App\Enums\Unit;
 use App\Exceptions\NotEnoughStock;
 use App\Filament\Locations\LocationField;
 use App\Filament\NumberField;
+use App\Filament\Projects\ProjectSelect;
 use App\Filament\Resources\FilamentBrands\FilamentBrandResource;
 use App\Filament\Stock\StockActions;
 use App\Models\EmptySpool;
+use App\Models\Project;
 use App\Models\Spool;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -32,31 +35,23 @@ class SpoolActions
 
     public static function logPrint(): Action
     {
-        return self::make('logPrint', 'Log print', Heroicon::OutlinedPrinter)
-            ->schema(fn (Spool $record) => [
-                NumberField::make('grams', decimals: fn () => 2)
-                    ->label('Filament used')
-                    ->suffix(Unit::Grams->symbol())
-                    ->helperText("{$record->formattedLeft()} left.")
-                    ->rule('gt:0')
-                    ->autofocus()
-                    ->required(),
-                TextInput::make('reason')
-                    ->label('Print')
-                    ->placeholder('What you printed (optional)')
-                    ->trim()
-                    ->maxLength(255),
-            ])
-            ->action(function (Action $action, Component $livewire, Spool $record, array $data) {
-                try {
-                    $record->supply->useFromSpool($record, (float) $data['grams'], $data['reason'] ?? null);
-                } catch (NotEnoughStock $exception) {
-                    self::offerToWeigh($record, $exception->getMessage());
-                    $action->halt();
-                }
+        return self::takeOut('logPrint', 'Log print', Heroicon::OutlinedPrinter, 'Filament used', 'Print logged', [
+            ProjectSelect::make()->required(),
+            TextInput::make('reason')
+                ->label('Print')
+                ->placeholder('What you printed (optional)')
+                ->trim()
+                ->maxLength(255),
+        ], self::useForProject(...));
+    }
 
-                self::done($livewire, $record, 'Print logged');
-            });
+    /** What isn't for a project, such as a test print. */
+    public static function shrink(): Action
+    {
+        return self::takeOut('shrink', 'Shrink', Heroicon::OutlinedMinusCircle, 'Quantity', 'Shrink saved', [
+            StockActions::reason()->required(),
+        ], fn (Spool $spool, array $data) => $spool->supply->shrinkSpool($spool, (float) $data['quantity'], $data['reason']))
+            ->modalDescription('Takes some off without a project, such as a test or failed print.');
     }
 
     public static function weigh(): Action
@@ -144,6 +139,41 @@ class SpoolActions
                 $record->supply->finishSpool($record, $data['reason'] ?? null);
                 self::done($livewire, $record, 'Spool marked as empty');
             });
+    }
+
+    /**
+     * @param  array<Field>  $fields  What to ask besides the quantity.
+     * @param  Closure(Spool, array<string, mixed>): void  $take
+     */
+    private static function takeOut(string $name, string $label, Heroicon $icon, string $quantityLabel, string $doneTitle, array $fields, Closure $take): Action
+    {
+        return self::make($name, $label, $icon)
+            ->schema(fn (Spool $record) => [
+                NumberField::make('quantity', decimals: fn () => 3)
+                    ->label($quantityLabel)
+                    ->suffix($record->supply->unit->symbol())
+                    ->helperText("{$record->formattedLeft()} left.")
+                    ->rule('gt:0')
+                    ->autofocus()
+                    ->required(),
+                ...$fields,
+            ])
+            ->action(function (Action $action, Component $livewire, Spool $record, array $data) use ($doneTitle, $take) {
+                try {
+                    $take($record, $data);
+                } catch (NotEnoughStock $exception) {
+                    self::offerToWeigh($record, $exception->getMessage());
+                    $action->halt();
+                }
+
+                self::done($livewire, $record, $doneTitle);
+            });
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private static function useForProject(Spool $spool, array $data): void
+    {
+        $spool->supply->useFromSpool($spool, (float) $data['quantity'], $data['reason'] ?? null, Project::query()->findOrFail($data['project_id']));
     }
 
     private static function make(string $name, string $label, Heroicon $icon): Action

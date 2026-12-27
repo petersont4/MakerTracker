@@ -5,6 +5,7 @@ namespace App\Models\Concerns;
 use App\Enums\StockChangeType;
 use App\Exceptions\NotEnoughStock;
 use App\Models\Location;
+use App\Models\Project;
 use App\Models\Purchase;
 use App\Models\Spool;
 use App\Models\StockChange;
@@ -301,7 +302,7 @@ trait HasStock
         $this->record(StockChangeType::Move, $quantity, $toLocationId, $reason, $batch, spool: $spool);
     }
 
-    private function record(StockChangeType $type, float $quantity, ?int $locationId, ?string $reason, ?string $batch, ?int $purchaseId = null, ?Spool $spool = null, ?Purchase $costPurchase = null): void
+    private function record(StockChangeType $type, float $quantity, ?int $locationId, ?string $reason, ?string $batch, ?int $purchaseId = null, ?Spool $spool = null, ?Purchase $costPurchase = null, ?Project $project = null): void
     {
         $this->stockChanges()->create([
             'type' => $type,
@@ -310,6 +311,7 @@ trait HasStock
             'purchase_id' => $purchaseId,
             'spool_id' => $spool?->id,
             'cost_purchase_id' => $costPurchase?->id,
+            'project_id' => $project?->id,
             'reason' => $reason,
             'batch' => $batch,
             'user_id' => auth()->id(),

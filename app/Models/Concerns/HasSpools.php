@@ -7,6 +7,7 @@ use App\Exceptions\NotEnoughStock;
 use App\Models\EmptySpool;
 use App\Models\FilamentBrand;
 use App\Models\FilamentMaterial;
+use App\Models\Project;
 use App\Models\Purchase;
 use App\Models\Spool;
 use App\Models\StockChange;
@@ -55,18 +56,16 @@ trait HasSpools
         ])->filter()->implode(' ');
     }
 
-    /** Takes what was printed off a spool. */
-    public function useFromSpool(Spool $spool, float $grams, ?string $reason = null): void
+    /** Takes what was used off a spool. */
+    public function useFromSpool(Spool $spool, float $quantity, ?string $reason = null, ?Project $project = null): void
     {
-        $this->changeStock(function (string $batch) use ($spool, $grams, $reason) {
-            $spool = $this->currentSpool($spool);
+        $this->takeOffCurrentSpool($spool, $quantity, StockChangeType::Used, $reason, $project);
+    }
 
-            if ($grams > $spool->left()) {
-                throw new NotEnoughStock("Only {$spool->formattedLeft()} is left on this spool.");
-            }
-
-            $this->takeOffSpool($spool, $grams, StockChangeType::Used, $reason, $batch);
-        });
+    /** Takes some off a spool without a project. */
+    public function shrinkSpool(Spool $spool, float $quantity, ?string $reason = null): void
+    {
+        $this->takeOffCurrentSpool($spool, $quantity, StockChangeType::Shrink, $reason);
     }
 
     /**
@@ -128,22 +127,35 @@ trait HasSpools
         return $difference;
     }
 
+    private function takeOffCurrentSpool(Spool $spool, float $quantity, StockChangeType $type, ?string $reason, ?Project $project = null): void
+    {
+        $this->changeStock(function (string $batch) use ($spool, $quantity, $type, $reason, $project) {
+            $spool = $this->currentSpool($spool);
+
+            if ($quantity > $spool->left()) {
+                throw new NotEnoughStock("Only {$spool->formattedLeft()} is left on this spool.");
+            }
+
+            $this->takeOffSpool($spool, $quantity, $type, $reason, $batch, $project);
+        });
+    }
+
     /**
      * What was bought goes first, and what was found after that. All of it costs as much as the
      * most expensive spool of this filament that has some left, whichever spool it came from.
      */
-    private function takeOffSpool(Spool $spool, float $grams, StockChangeType $type, ?string $reason, string $batch): void
+    private function takeOffSpool(Spool $spool, float $grams, StockChangeType $type, ?string $reason, string $batch, ?Project $project = null): void
     {
         $costPurchase = $this->mostExpensivePurchaseLeft();
         $bought = min($grams, $this->leftOfPurchase($spool));
         $found = round($grams - $bought, 3);
 
         if ($bought > 0) {
-            $this->record($type, -$bought, $spool->location_id, $reason, $batch, $spool->purchase_id, $spool, $costPurchase);
+            $this->record($type, -$bought, $spool->location_id, $reason, $batch, $spool->purchase_id, $spool, $costPurchase, $project);
         }
 
         if ($found > 0) {
-            $this->record($type, -$found, $spool->location_id, $reason, $batch, spool: $spool, costPurchase: $costPurchase);
+            $this->record($type, -$found, $spool->location_id, $reason, $batch, spool: $spool, costPurchase: $costPurchase, project: $project);
         }
     }
 

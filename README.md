@@ -79,7 +79,7 @@ such: it is what all rows in `stock_changes` add up to, so make changes with the
 Each spool of filament is tracked on its own on the **Filament** page, with a number, how much is left and
 where it is. **Add spools** records a purchase, and makes a spool for each one that was bought.
 
-- **Log print** takes the grams of a print off a spool.
+- **Log print** takes the grams of a print off a spool, for a project. A test or failed print without one is **Shrink**.
 - **Weigh** asks what the scale shows and subtracts the empty spool. Less than recorded is Shrink, and more is
   added as found, at no cost.
 - **Move** changes the location of a spool, and **Mark as empty** saves what was still recorded as Shrink.
@@ -148,6 +148,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 | `app/Filament/Stock` | The Stock and Stock history tabs, and the Count, Shrink and Move buttons |
 | `app/Filament/Spools` | The list of spools, their buttons, and the fields of a filament |
 | `app/Filament/Orders` | What pages share about orders: the fields of an item, the Receive and Cancel buttons, and the On order column |
+| `app/Filament/Projects` | The Project field, for what something is used for |
 | `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |
 | `app/Filament/Locations` | What the tool and supply pages share: the Locations field, with its map |
 | `app/Filament/PhotoField.php` | The field to upload photos with |

@@ -53,6 +53,7 @@ class SpoolTable
             // In front, because the columns can be wider than the screen.
             ->recordActions([
                 SpoolActions::logPrint()->iconButton()->tooltip('Log print'),
+                SpoolActions::shrink()->iconButton()->tooltip('Shrink'),
                 SpoolActions::weigh()->iconButton()->tooltip('Weigh'),
                 SpoolActions::move()->iconButton()->tooltip('Move'),
             ], position: RecordActionsPosition::BeforeColumns)

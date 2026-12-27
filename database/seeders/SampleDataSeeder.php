@@ -38,6 +38,7 @@ class SampleDataSeeder extends Seeder
         }
 
         $this->accounts();
+        $this->projects();
         // The places come first, because the tools and supplies are kept in them.
         $this->wallBoards();
         $this->shelving();
@@ -46,7 +47,6 @@ class SampleDataSeeder extends Seeder
         $this->supplies();
         $this->filament();
         $this->orders();
-        $this->projects();
     }
 
     /** Nobody can log in with these: their passwords are random. */
@@ -293,18 +293,20 @@ class SampleDataSeeder extends Seeder
 
         $spoolOf = fn (string $name): Spool => Supply::query()->where('name', $name)->sole()->spools()->orderBy('id')->first();
 
+        $project = fn (string $name): Project => Project::query()->where('name', $name)->sole();
+
         // The oldest black one was used up, and the orange one is almost empty.
         $black = $spoolOf('Sample Filament PLA Black');
-        $black->supply->useFromSpool($black, 640, 'Drawer boxes');
-        $black->supply->useFromSpool($black, 335.5, 'Cable clips');
+        $black->supply->useFromSpool($black, 640, 'Sides', $project('Filament dry box'));
+        $black->supply->useFromSpool($black, 335.5, 'Lamp shade', $project('Desk lamp with dimmer'));
         $black->supply->finishSpool($black, 'Tangled');
 
         $orange = $spoolOf('Sample Filament PETG Orange');
-        $orange->supply->useFromSpool($orange, 710, 'Wall hooks');
+        $orange->supply->useFromSpool($orange, 710, 'Letters', $project('Counter sign with lights'));
         $orange->supply->weighSpool($orange, 415, $orange->supply->filamentBrand->emptySpools()->where('name', 'Cardboard')->sole(), 'Failed print');
 
         $blue = $spoolOf('Example Plastics PLA Blue');
-        $blue->supply->useFromSpool($blue, 128.4, 'Board brackets');
+        $blue->supply->useFromSpool($blue, 128.4, 'Case', $project('Plant watering controller'));
     }
 
     /** One that is late, one that arrived in part, and one that is done. */

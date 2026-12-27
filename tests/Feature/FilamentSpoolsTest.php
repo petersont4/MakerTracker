@@ -10,6 +10,7 @@ use App\Filament\Resources\FilamentBrands\Pages\ManageFilamentBrands;
 use App\Filament\Resources\FilamentMaterials\Pages\ManageFilamentMaterials;
 use App\Filament\Resources\Orders\ItemsRelationManager;
 use App\Filament\Resources\Orders\Pages\EditOrder;
+use App\Filament\Resources\Projects\Pages\EditProject;
 use App\Filament\Resources\Spools\Pages\AddSpools;
 use App\Filament\Resources\Spools\Pages\ListSpools;
 use App\Filament\Resources\Spools\Pages\ViewSpool;
@@ -19,11 +20,14 @@ use App\Filament\Spools\SpoolActions;
 use App\Filament\Spools\SpoolsRelationManager;
 use App\Filament\Stock\StockHistoryRelationManager;
 use App\Filament\Stock\StockRelationManager;
+use App\Models\Customer;
 use App\Models\FilamentBrand;
 use App\Models\FilamentMaterial;
 use App\Models\Location;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Project;
+use App\Models\ProjectStatus;
 use App\Models\Purchase;
 use App\Models\Spool;
 use App\Models\StockChange;
@@ -137,16 +141,68 @@ class FilamentSpoolsTest extends TestCase
     public function test_a_print_is_logged_on_a_spool(): void
     {
         $spool = $this->spool();
+        $project = Project::factory()->create();
+        $complete = Project::factory()->for(ProjectStatus::query()->where('is_complete', true)->sole(), 'status')->create();
+
+        foreach ([[null, 'required'], [$complete->id, 'in']] as [$id, $rule]) {
+            Livewire::test(ListSpools::class)
+                ->callAction(TestAction::make('logPrint')->table($spool), ['quantity' => 120.5, 'project_id' => $id])
+                ->assertHasFormErrors(['project_id' => $rule]);
+        }
 
         Livewire::test(ListSpools::class)
-            ->callAction(TestAction::make('logPrint')->table($spool), ['grams' => 120.5, 'reason' => 'Bracket'])
+            ->callAction(TestAction::make('logPrint')->table($spool), ['quantity' => 120.5, 'project_id' => $project->id, 'reason' => 'Bracket'])
             ->assertHasNoFormErrors()
             ->assertNotified('Print logged');
 
         $this->assertSpool(879.5, $this->rack, $spool);
         $change = $spool->stockChanges()->where('type', StockChangeType::Used)->sole();
-        $this->assertSame([-120.5, 'Bracket', $spool->purchase_id], [$change->quantity, $change->reason, $change->purchase_id]);
+        $this->assertSame([-120.5, 'Bracket', $spool->purchase_id, $project->id], [$change->quantity, $change->reason, $change->purchase_id, $change->project_id]);
         $this->assertEqualsWithDelta(2.41, $change->cost(), 0.0001);
+        Livewire::test(StockHistoryRelationManager::class, ['ownerRecord' => $spool->fresh(), 'pageClass' => ViewSpool::class])->assertSee($project->name);
+    }
+
+    public function test_a_print_without_a_project_is_shrink(): void
+    {
+        $spool = $this->spool();
+        $shrink = fn (float $quantity, ?string $reason) => Livewire::test(ListSpools::class)
+            ->callAction(TestAction::make('shrink')->table($spool), ['quantity' => $quantity, 'reason' => $reason]);
+
+        $shrink(30, null)->assertHasFormErrors(['reason' => 'required']);
+        $shrink(5000, 'Test print')->assertNotified('Not saved');
+        $shrink(30, 'Test print')->assertHasNoFormErrors()->assertNotified('Shrink saved');
+
+        $this->assertSpool(970, $this->rack, $spool);
+        $change = $spool->stockChanges()->where('type', StockChangeType::Shrink)->sole();
+        $this->assertSame([-30.0, 'Test print', null], [$change->quantity, $change->reason, $change->project_id]);
+    }
+
+    public function test_a_new_project_can_be_added_while_logging_a_print(): void
+    {
+        $spool = $this->spool();
+        $customer = Customer::factory()->create();
+
+        Livewire::test(ListSpools::class)
+            ->mountAction(TestAction::make('logPrint')->table($spool))
+            ->mountAction(TestAction::make('createOption')->schemaComponent('project_id'))
+            ->fillForm(['name' => 'Night light', 'customer_id' => $customer->id])
+            ->callMountedAction()
+            ->assertHasNoFormErrors()
+            ->fillForm(['quantity' => 10])
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $project = Project::query()->sole();
+        $this->assertSame(['Night light', $customer->id, false], [$project->name, $project->customer_id, $project->isComplete()]);
+        $change = $project->stockChanges()->sole();
+        $this->assertSame([-10.0, $spool->id], [$change->quantity, $change->spool_id]);
+
+        // It stays while something is used for it.
+        $page = fn () => Livewire::test(EditProject::class, ['record' => $project->id]);
+        $page()->assertActionDisabled(DeleteAction::class);
+        $spool->supply->undoStockChange($change);
+        $page()->callAction(DeleteAction::class);
+        $this->assertModelMissing($project);
     }
 
     public function test_filament_costs_as_much_as_the_most_expensive_spool_with_some_left(): void
@@ -184,13 +240,14 @@ class FilamentSpoolsTest extends TestCase
     public function test_weighing_is_offered_when_a_print_needs_more_than_is_left(): void
     {
         $spool = $this->spool();
+        $project = Project::factory()->create();
 
         foreach ([
             [Livewire::test(ListSpools::class), TestAction::make('logPrint')->table($spool)],
             [Livewire::test(SpoolsRelationManager::class, ['ownerRecord' => $spool->supply, 'pageClass' => EditSupply::class]), TestAction::make('logPrint')->table($spool)],
             [Livewire::test(ViewSpool::class, ['record' => $spool->id]), 'logPrint'],
         ] as $index => [$page, $action]) {
-            $page->callAction($action, ['grams' => 5000])
+            $page->callAction($action, ['quantity' => 5000, 'project_id' => $project->id])
                 ->assertNotified('Not saved')
                 ->dispatch(SpoolActions::WEIGH_INSTEAD, spool: $spool->id)
                 ->fillForm(['weight' => 1240 + $index])
