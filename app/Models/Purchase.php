@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use InvalidArgumentException;
 
 /**
  * One time that a tool or a supply was bought: how many packages, how much is in each
@@ -82,14 +81,21 @@ class Purchase extends Model
         return $this->hasMany(Spool::class);
     }
 
-    /** How many spools it is, for filament. */
-    public function wholePackages(): int
+    /** How many spools, rolls or bottles it is. Something bought loose, such as 12.5 ft of wire, is one roll. */
+    public function containerCount(): int
     {
-        if ($this->packages != (int) $this->packages) {
-            throw new InvalidArgumentException('Filament is bought in whole spools.');
-        }
+        return $this->isLoose() ? 1 : (int) $this->packages;
+    }
 
-        return (int) $this->packages;
+    /** How much was in each of those. */
+    public function containerSize(): float
+    {
+        return $this->isLoose() ? $this->totalQuantity() : $this->package_size;
+    }
+
+    private function isLoose(): bool
+    {
+        return $this->package_size == 1 || $this->packages != (int) $this->packages;
     }
 
     /** @return BelongsTo<Tool, $this> */

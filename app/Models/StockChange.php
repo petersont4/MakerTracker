@@ -22,6 +22,9 @@ class StockChange extends Model
 
     public const EMPTIED = 'Empty';
 
+    /** What was gone already when stock was divided into rolls and bottles. */
+    public const USED_BEFORE = 'Used before';
+
     public const PURCHASE_CHANGED = 'Purchase changed';
 
     /**

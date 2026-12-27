@@ -176,7 +176,7 @@ class StockActions
         return ReusableTextSelect::make('reason', fn () => StockChange::query()
             ->where('type', StockChangeType::Shrink)
             ->whereNotNull('reason')
-            ->whereNotIn('reason', [StockChange::COUNTED, StockChange::WEIGHED, StockChange::EMPTIED])
+            ->whereNotIn('reason', [StockChange::COUNTED, StockChange::WEIGHED, StockChange::EMPTIED, StockChange::USED_BEFORE])
             ->distinct()
             ->pluck('reason'), 'reason')
             ->validationMessages(['required' => 'Choose a reason, or add one with the + button.']);

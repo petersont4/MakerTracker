@@ -201,6 +201,7 @@ class SampleDataSeeder extends Seeder
             'Resistor 220 ohm' => ['Drawer wall > Resistors'],
             'Resistor 10k ohm' => ['Drawer wall > Resistors'],
             'Hookup wire 22 AWG, red' => ['Shelving 1 > Shelf 2 > Wire Spools'],
+            'Standard resin, gray' => ['Shelving 2 > Shelf 2 > Craft Supplies'],
             'M2 x 12 hex socket head screw' => ['Drawer wall > M2 > M2*12 Hex Socket Head'],
             'M2 nut' => ['Drawer wall > M2 > M2 Nut', 'Drawer wall > M5'],
         ];
@@ -211,7 +212,11 @@ class SampleDataSeeder extends Seeder
             foreach ($supplies as $name => [$unit, $package, $purchases]) {
                 $supply = Supply::factory()->for($category, 'category')->create(['name' => $name, 'unit' => $unit, 'package_type_id' => PackageType::query()->where('name', $package)->value('id')]);
 
-                $supply->locations()->attach($this->places($places[$name] ?? []));
+                if ($supply->hasSpools()) {
+                    $supply->update(['usual_location_id' => $this->places($places[$name])->sole()->id]);
+                } else {
+                    $supply->locations()->attach($this->places($places[$name] ?? []));
+                }
 
                 foreach ($purchases as $purchase) {
                     Purchase::factory()->for($supply)->create($this->purchase(...$purchase));
@@ -243,6 +248,12 @@ class SampleDataSeeder extends Seeder
 
         $screws = Supply::query()->where('name', 'M2 x 12 hex socket head screw')->sole();
         $screws->shrink(120, $screws->onlyLocationId(), 'Lost');
+
+        // Each roll and bottle is tracked on its own.
+        $wire = Supply::query()->where('name', 'Hookup wire 22 AWG, red')->sole();
+        $wire->useFromSpool($wire->spools()->orderBy('id')->first(), 6.5, project: Project::query()->where('name', 'Desk lamp with dimmer')->sole());
+        $resin = Supply::query()->where('name', 'Standard resin, gray')->sole();
+        $resin->useFromSpool($resin->spools()->sole(), 350, project: Project::query()->where('name', 'Replacement drawer handles')->sole());
 
         foreach (['M2 x 12 hex socket head screw' => 100, 'Resistor 220 ohm' => 50, 'ESP32 development board' => 3] as $name => $minimum) {
             Supply::query()->where('name', $name)->update(['minimum_stock' => $minimum]);

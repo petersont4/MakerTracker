@@ -50,12 +50,12 @@ class OrderActions
                 ], $data['rows'])));
 
                 $order = self::order($record)->fresh();
-                // Spools have a number, to write on them.
+                // Spools, rolls and bottles have a number, to write on them.
                 $spools = $received->flatMap(fn (Purchase $purchase) => $purchase->spools()->orderBy('id')->get())
                     ->map(fn (Spool $spool) => $spool->number());
 
                 self::done($livewire, 'Received', implode(' ', array_filter([
-                    $spools->isEmpty() ? null : Str::plural('Spool', $spools->count()).' '.$spools->join(', ', ' and ').'.',
+                    $spools->isEmpty() ? null : 'Added '.$spools->join(', ', ' and ').'.',
                     $order->isOpen() ? 'The rest is still on order.' : 'Nothing is on order anymore.',
                 ])));
             });
@@ -133,7 +133,7 @@ class OrderActions
             ->default($items->map(fn (OrderItem $item) => [
                 'order_item_id' => $item->id,
                 'packages' => $item->packagesOnOrder(),
-                'location_id' => $item->item()->onlyLocationId(),
+                'location_id' => $item->item()->usualLocationId(),
             ])->values()->all())
             ->addable(false)
             ->reorderable(false)

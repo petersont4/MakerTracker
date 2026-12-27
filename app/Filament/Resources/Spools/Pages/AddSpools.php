@@ -14,6 +14,7 @@ use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -39,6 +40,8 @@ class AddSpools extends CreateRecord
                         ->options(fn () => Supply::query()->whereNotNull('filament_material_id')->orderBy('name')->pluck('name', 'id'))
                         ->searchable()
                         ->required()
+                        ->live()
+                        ->afterStateUpdated(fn (?string $state, Set $set) => $set('location_id', Supply::query()->find($state)?->usualLocationId()))
                         ->noOptionsMessage('Use the + button to add a filament.')
                         ->noSearchResultsMessage('Not in the list yet. Use the + button to add a filament.')
                         ->createOptionForm(fn (Schema $schema) => $schema

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Spools;
 
+use App\Filament\Locations\LocationField;
 use App\Filament\Resources\FilamentBrands\FilamentBrandResource;
 use App\Filament\Resources\FilamentMaterials\FilamentMaterialResource;
 use App\Filament\Resources\SupplyCategories\SupplyCategoryResource;
@@ -13,6 +14,7 @@ use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Database\Eloquent\Builder;
@@ -69,7 +71,7 @@ class FilamentFields
         ];
     }
 
-    /** @return array<Field> For a form that only adds a filament. */
+    /** @return array<Component> For a form that only adds a filament. */
     public static function forNew(): array
     {
         return [
@@ -85,12 +87,13 @@ class FilamentFields
                 ->createOptionModalHeading('New category')
                 ->createOptionAction(fn (Action $action) => $action->label('New category'))
                 ->columnSpanFull(),
+            LocationField::usual(),
         ];
     }
 
     /** How many grams are on a spool, going by the last one that was bought. */
     public static function usualWeight(): float
     {
-        return Purchase::query()->whereHas('spools')->latest('id')->value('package_size') ?? 1000;
+        return Purchase::query()->whereRelation('supply', 'filament_material_id', '!=', null)->latest('id')->value('package_size') ?? 1000;
     }
 }

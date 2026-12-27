@@ -13,6 +13,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Str;
 use Livewire\Attributes\On;
 
 /**
@@ -40,10 +41,10 @@ class StockHistoryRelationManager extends RelationManager
                 TextColumn::make('type')
                     ->badge(),
                 TextColumn::make('spool_id')
-                    ->label('Spool')
+                    ->label(fn () => Str::ucfirst($this->supply()->container()))
                     ->formatStateUsing(fn (StockChange $record) => $record->spool->number())
                     ->url(fn (StockChange $record) => SpoolResource::getUrl('view', ['record' => $record->spool_id]))
-                    ->visible(fn () => $this->getOwnerRecord() instanceof Supply && $this->getOwnerRecord()->isFilament()),
+                    ->visible(fn () => $this->getOwnerRecord() instanceof Supply && $this->getOwnerRecord()->hasSpools()),
                 TextColumn::make('quantity')
                     ->formatStateUsing(fn (float $state) => ($state > 0 ? '+' : '').$this->supply()->unit->format($state)),
                 TextColumn::make('location')
@@ -56,7 +57,7 @@ class StockHistoryRelationManager extends RelationManager
                 TextColumn::make('project.name')
                     ->url(fn (StockChange $record) => $record->project_id === null ? null : ProjectResource::getUrl('edit', ['record' => $record->project_id]))
                     ->wrap()
-                    ->visible(fn () => $this->supply()->isFilament()),
+                    ->visible(fn () => $this->supply()->hasSpools()),
                 TextColumn::make('reason')
                     ->wrap(),
                 TextColumn::make('user.name')

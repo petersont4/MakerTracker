@@ -24,8 +24,8 @@ class StockRelationManager extends RelationManager
     /** @param  Supply  $ownerRecord */
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        // Filament has the Spools tab instead.
-        return ! $ownerRecord->isFilament();
+        // What comes in spools, rolls or bottles has a tab for those instead.
+        return ! $ownerRecord->hasSpools();
     }
 
     /** Swaps the open window for the one that counts the same location. */

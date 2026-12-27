@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\Unit;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -10,8 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * One spool of filament. Adding a purchase of filament makes its spools, and the methods
- * in HasSpools change how much is left. Its id is the number that people see.
+ * One spool of filament, roll of wire, bottle of resin and so on. Adding a purchase makes them, and
+ * the methods in HasSpools change how much is left. Its id is the number that people see.
  *
  * How much is left is never stored: it is what its stock changes add up to.
  */
@@ -55,7 +54,7 @@ class Spool extends Model
      */
     public function scopeWithLeft(Builder $query): void
     {
-        $query->withSum('stockChanges as grams_left', 'quantity');
+        $query->withSum('stockChanges as amount_left', 'quantity');
     }
 
     /** @param  Builder<static>  $query */
@@ -64,17 +63,25 @@ class Spool extends Model
         $query->where(StockChange::query()->selectRaw('coalesce(sum(quantity), 0)')->whereColumn('spool_id', 'spools.id'), '>', 0);
     }
 
-    /** The grams of filament on it. */
+    /** How much is left, in the unit of the supply. */
     public function left(): float
     {
-        return round((float) (array_key_exists('grams_left', $this->attributes)
-            ? $this->attributes['grams_left']
+        return round((float) (array_key_exists('amount_left', $this->attributes)
+            ? $this->attributes['amount_left']
             : $this->stockChanges()->sum('quantity')), 3);
     }
 
     public function formattedLeft(): string
     {
-        return Unit::Grams->format($this->left());
+        return $this->supply->unit->format($this->left());
+    }
+
+    /** What all of it cost, or null when that isn't known. */
+    public function cost(): ?float
+    {
+        $unitCost = $this->purchase->unitCost();
+
+        return $unitCost === null ? null : $unitCost * $this->purchase->containerSize();
     }
 
     /** Such as "#12". */

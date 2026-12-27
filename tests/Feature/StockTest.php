@@ -371,12 +371,13 @@ class StockTest extends TestCase
     {
         $supply = Supply::factory()->create(['unit' => Unit::Feet]);
         $this->buy($supply, 0.3);
-        $supply->shrink(0.1, null);
-        $supply->shrink(0.2, null);
+        $roll = $supply->spools()->sole();
+        $supply->useFromSpool($roll, 0.1);
+        $supply->useFromSpool($roll, 0.2);
 
         $this->assertSame(0.0, $supply->totalStock());
         $this->expectException(NotEnoughStock::class);
-        $supply->shrink(0.001, null);
+        $supply->useFromSpool($roll, 0.001);
     }
 
     public function test_the_pages_open(): void

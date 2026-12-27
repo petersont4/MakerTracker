@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
  * The stock is what all stock changes add up to, in two ways: per location, and per purchase.
  * What is left of each purchase decides what something costs when it is taken out.
  *
- * Filament also has a spool on each stock change. HasSpools has the methods to change those.
+ * What is measured, such as wire, also has a spool on each stock change. HasSpools has the methods to change those.
  */
 trait HasStock
 {
@@ -70,7 +70,7 @@ trait HasStock
     /** Takes some out without a project. The most expensive goes first. */
     public function shrink(float $quantity, ?int $locationId, ?string $reason = null): void
     {
-        $this->refuseFilament();
+        $this->refuseSpools();
         $this->changeStock(fn (string $batch) => $this->takeOut($quantity, $locationId, $reason, $batch));
     }
 
@@ -83,7 +83,7 @@ trait HasStock
      */
     public function countStock(float $counted, ?int $locationId, ?string $reason = null): array
     {
-        $this->refuseFilament();
+        $this->refuseSpools();
         $changes = [];
 
         $this->changeStock(function (string $batch) use ($counted, $locationId, $reason, &$changes) {
@@ -115,7 +115,7 @@ trait HasStock
 
     public function moveStock(float $quantity, ?int $fromLocationId, ?int $toLocationId): void
     {
-        $this->refuseFilament();
+        $this->refuseSpools();
         $this->changeStock(function (string $batch) use ($quantity, $fromLocationId, $toLocationId) {
             $this->refuseMoreThanAt($quantity, $fromLocationId);
             $this->move($quantity, $fromLocationId, $toLocationId, null, $batch);
@@ -141,11 +141,11 @@ trait HasStock
         });
     }
 
-    /** Puts a new purchase in stock: in the only location there is, or without a location. Filament gets its spools here. */
+    /** Puts a new purchase in stock: in the only location there is, or without a location. Spools, rolls and bottles are made here. */
     public function addPurchaseToStock(Purchase $purchase): void
     {
-        if ($this->isFilament()) {
-            $this->changeStock(fn () => $this->addSpools($purchase, $purchase->wholePackages(), $this->onlyLocationId()));
+        if ($this->hasSpools()) {
+            $this->changeStock(fn () => $this->addSpools($purchase, $purchase->containerCount(), $this->usualLocationId()));
 
             return;
         }
@@ -153,7 +153,7 @@ trait HasStock
         $this->changeStock(fn () => $this->stockChanges()->create([
             'type' => StockChangeType::Purchase,
             'purchase_id' => $purchase->id,
-            'location_id' => $this->onlyLocationId(),
+            'location_id' => $this->usualLocationId(),
             'quantity' => $purchase->totalQuantity(),
             'user_id' => auth()->id(),
         ]));
@@ -163,17 +163,22 @@ trait HasStock
     public function placePurchase(Purchase $purchase, ?int $locationId): void
     {
         $this->changeStock(function () use ($purchase, $locationId) {
-            // Filament has one for each spool.
+            // There is one for each spool, roll or bottle.
             $purchase->stockEntry()->update(['location_id' => $locationId]);
             $purchase->spools()->update(['location_id' => $locationId]);
+
+            // The next ones probably go there too.
+            if ($this->hasSpools() && $this->usual_location_id === null) {
+                $this->update(['usual_location_id' => $locationId]);
+            }
         });
     }
 
     /** Changes how much of a purchase came in. An amount of 0 means that it is about to be deleted. */
     public function correctPurchase(Purchase $purchase, float $quantity): void
     {
-        if ($this->isFilament()) {
-            $this->changeStock(fn () => $this->correctSpools($purchase, $quantity == 0 ? 0 : $purchase->wholePackages()));
+        if ($this->hasSpools()) {
+            $this->changeStock(fn () => $this->correctSpools($purchase, $quantity == 0 ? 0 : $purchase->containerCount()));
 
             return;
         }
@@ -236,10 +241,8 @@ trait HasStock
             // Every location with stock is one of its locations.
             $this->unsetRelation('stockPerLocation');
 
-            if ($this->isFilament()) {
-                // Its locations are where its spools are, so nobody has to choose them.
-                $this->locations()->sync($this->spoolLocationIds());
-                $this->unsetRelation('locations');
+            if ($this->hasSpools()) {
+                $this->syncSpoolLocations();
 
                 return;
             }

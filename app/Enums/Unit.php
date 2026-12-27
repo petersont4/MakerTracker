@@ -48,6 +48,16 @@ enum Unit: string implements HasLabel
         };
     }
 
+    /** What to call one roll or bottle of it, when a supply doesn't have a package type. */
+    public function container(): string
+    {
+        return match ($this) {
+            self::Milliliters => 'bottle',
+            self::Grams => 'package',
+            self::Pieces, self::Feet, self::Meters => 'roll',
+        };
+    }
+
     /** The short form that goes after a number. */
     public function symbol(): string
     {

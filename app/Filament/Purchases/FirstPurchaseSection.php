@@ -43,8 +43,9 @@ class FirstPurchaseSection
                             ->label('Location')
                             ->placeholder('None')
                             ->options(fn () => LocationField::options($get('locations') ?? []))
-                            // With one location, it goes there.
-                            ->visible(fn () => $goesInStock && count($get('locations') ?? []) > 1),
+                            ->searchable()
+                            // With one location, it goes there. Rolls and bottles have only one to begin with.
+                            ->visible(fn () => $goesInStock && $unit($get)->isWhole() && count($get('locations') ?? []) > 1),
                     ]),
             ]);
     }

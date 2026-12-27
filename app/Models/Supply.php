@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * Filament is a supply with a brand, a material and a color. Those are its name, and it always comes in spools of grams.
  */
-#[Fillable(['name', 'supply_category_id', 'unit', 'package_type_id', 'filament_brand_id', 'filament_material_id', 'color_name', 'color_hex', 'minimum_stock', 'notes'])]
+#[Fillable(['name', 'supply_category_id', 'unit', 'package_type_id', 'filament_brand_id', 'filament_material_id', 'color_name', 'color_hex', 'usual_location_id', 'minimum_stock', 'notes'])]
 class Supply extends Model
 {
     /** @use HasFactory<SupplyFactory> */
@@ -48,12 +48,34 @@ class Supply extends Model
                 $supply->unit = Unit::Grams;
             }
         });
+
+        static::saved(function (self $supply) {
+            if ($supply->hasSpools() && ($supply->wasRecentlyCreated || $supply->wasChanged(['usual_location_id', 'unit']))) {
+                $supply->syncSpoolLocations();
+            }
+        });
     }
 
     /** @return BelongsTo<SupplyCategory, $this> */
     public function category(): BelongsTo
     {
         return $this->belongsTo(SupplyCategory::class, 'supply_category_id');
+    }
+
+    /**
+     * Where new spools, rolls and bottles go. Each one can be moved from there. What is counted in pieces doesn't have
+     * this, because its stock is divided over its locations.
+     *
+     * @return BelongsTo<Location, $this>
+     */
+    public function usualLocation(): BelongsTo
+    {
+        return $this->belongsTo(Location::class);
+    }
+
+    public function usualLocationId(): ?int
+    {
+        return ($this->hasSpools() ? $this->usual_location_id : null) ?? $this->onlyLocationId();
     }
 
     public function purchaseUnit(): Unit

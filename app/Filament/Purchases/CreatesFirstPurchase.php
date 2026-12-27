@@ -16,7 +16,8 @@ trait CreatesFirstPurchase
         if ($data['has_purchase'] ?? false) {
             $purchase = $record->purchases()->create(Arr::except($data['purchase'], 'location_id'));
 
-            if ($record instanceof Supply) {
+            // Rolls and bottles went to the location of the supply already.
+            if ($record instanceof Supply && ! $record->hasSpools()) {
                 // The chosen locations are saved after this, so they come from the form.
                 $chosen = array_values($this->data['locations'] ?? []);
                 $record->placePurchase($purchase, count($chosen) === 1 ? (int) $chosen[0] : $data['purchase']['location_id'] ?? null);

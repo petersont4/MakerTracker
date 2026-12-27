@@ -93,8 +93,10 @@ class FilamentSpoolsTest extends TestCase
         foreach ([$this->rack->id, $this->shelf->id, null] as $id) {
             $this->assertSame((float) $supply->spools->where('location_id', $id)->sum(fn (Spool $spool) => $spool->left()), $supply->stockAt($id));
         }
+        // When nothing is left, it still has its usual location.
+        $locations = $supply->spools->filter(fn (Spool $spool) => $spool->left() > 0)->pluck('location_id')->filter()->unique()->values()->all();
         $this->assertEqualsCanonicalizing(
-            $supply->spools->filter(fn (Spool $spool) => $spool->left() > 0)->pluck('location_id')->filter()->unique()->values()->all(),
+            $locations === [] ? array_filter([$supply->usual_location_id]) : $locations,
             $supply->locations->pluck('id')->all(),
         );
     }
@@ -114,8 +116,10 @@ class FilamentSpoolsTest extends TestCase
         $this->assertSame(0.025, $supply->purchases()->sole()->unitCost());
 
         Livewire::test(AddSpools::class)
-            ->assertSchemaStateSet(['package_size' => 750])
+            ->assertSchemaStateSet(['package_size' => 750, 'location_id' => null])
             ->fillForm(['supply_id' => $supply->id, 'packages' => 1.5])
+            // The same as the last time.
+            ->assertSchemaStateSet(['location_id' => $this->rack->id])
             ->call('create')
             ->assertHasFormErrors(['packages' => 'integer']);
     }
@@ -124,14 +128,14 @@ class FilamentSpoolsTest extends TestCase
     {
         $brand = FilamentBrand::factory()->create(['name' => 'Overture']);
         $material = FilamentMaterial::query()->where('name', 'PLA')->sole();
-        $data = ['filament_brand_id' => $brand->id, 'filament_material_id' => $material->id, 'color_name' => 'Black', 'color_hex' => '#000000'];
+        $data = ['filament_brand_id' => $brand->id, 'filament_material_id' => $material->id, 'color_name' => 'Black', 'color_hex' => '#000000', 'usual_location_id' => $this->shelf->id];
 
         $page = Livewire::test(AddSpools::class)
             ->callAction(TestAction::make('createOption')->schemaComponent('supply_id'), $data)
             ->assertHasNoFormErrors();
         $supply = Supply::query()->sole();
         $this->assertSame(['Overture PLA Black', Unit::Grams, 'spool', '#000000'], [$supply->name, $supply->unit, $supply->purchasePackage(), $supply->color_hex]);
-        $page->assertSchemaStateSet(['supply_id' => $supply->id]);
+        $page->assertSchemaStateSet(['supply_id' => $supply->id, 'location_id' => $this->shelf->id]);
 
         Livewire::test(AddSpools::class)
             ->callAction(TestAction::make('createOption')->schemaComponent('supply_id'), ['color_name' => 'black'] + $data)
@@ -249,7 +253,7 @@ class FilamentSpoolsTest extends TestCase
         ] as $index => [$page, $action]) {
             $page->callAction($action, ['quantity' => 5000, 'project_id' => $project->id])
                 ->assertNotified('Not saved')
-                ->dispatch(SpoolActions::WEIGH_INSTEAD, spool: $spool->id)
+                ->dispatch(SpoolActions::CORRECT_INSTEAD, spool: $spool->id)
                 ->fillForm(['weight' => 1240 + $index])
                 ->callMountedAction()
                 ->assertHasNoFormErrors();
@@ -543,7 +547,7 @@ class FilamentSpoolsTest extends TestCase
 
         [$first, $second, $third] = $filament->spools()->orderBy('id')->get()->all();
         $page->assertNotified(Notification::make()->success()->title('Received')
-            ->body("Spools {$first->number()}, {$second->number()} and {$third->number()}. The rest is still on order."));
+            ->body("Added {$first->number()}, {$second->number()} and {$third->number()}. The rest is still on order."));
         $this->assertSpool(1000, $this->rack, $first);
         $this->assertSpool(1000, $this->rack, $second);
         $this->assertSpool(1000, $this->shelf, $third);
