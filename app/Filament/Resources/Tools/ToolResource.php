@@ -61,6 +61,7 @@ class ToolResource extends Resource
     {
         return [
             PurchasesRelationManager::class,
+            ProjectsRelationManager::class,
         ];
     }
 

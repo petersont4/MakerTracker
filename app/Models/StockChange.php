@@ -6,6 +6,7 @@ use App\Enums\StockChangeType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Some of a supply that went into a location, or out of it when the quantity is below 0.
@@ -57,7 +58,7 @@ class StockChange extends Model
     }
 
     /**
-     * The purchase whose cost counts for filament that went out. That can be another one than it came from.
+     * The purchase whose cost counts, when that can be another one than it came from. Without it, that one counts.
      *
      * @return BelongsTo<Purchase, $this>
      */
@@ -90,6 +91,31 @@ class StockChange extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Everything that was changed in the same go, this one included. One use takes from several purchases when
+     * the first doesn't have enough left.
+     *
+     * @return HasMany<StockChange, $this>
+     */
+    public function batchChanges(): HasMany
+    {
+        return $this->hasMany(self::class, 'batch', 'batch');
+    }
+
+    /** How much went out in the same go. */
+    public function batchQuantity(): float
+    {
+        return round(abs($this->batchChanges->sum('quantity')), 3);
+    }
+
+    /** What that cost, or null when that isn't known. */
+    public function batchCost(): ?float
+    {
+        $costs = $this->batchChanges->map->cost();
+
+        return $costs->containsStrict(null) ? null : $costs->sum();
     }
 
     /** What went in or out has cost. Null for a move, and when the supply has no known cost at all. */

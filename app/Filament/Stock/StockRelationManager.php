@@ -58,6 +58,7 @@ class StockRelationManager extends RelationManager
             ])
             ->recordActions([
                 StockActions::count(),
+                StockActions::use(),
                 StockActions::shrink(),
                 StockActions::move(),
             ]);

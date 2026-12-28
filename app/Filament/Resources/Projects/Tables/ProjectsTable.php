@@ -9,14 +9,16 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Number;
 
-/** The list of projects. Some columns are on the page of a customer too. */
+/** The list of projects. Some columns are on the pages of customers and tools too. */
 class ProjectsTable
 {
     public static function configure(Table $table): Table
     {
         // No Edit button: a row opens the edit page.
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(Project::COST_RELATIONS))
             ->defaultSort(self::byStatus(...))
             ->searchPlaceholder('Name or customer')
             ->columns([
@@ -33,6 +35,8 @@ class ProjectsTable
                     ->searchable()
                     ->sortable(),
                 self::status(),
+                TextColumn::make('cost')
+                    ->state(fn (Project $record) => Number::currency($record->cost())),
                 self::created(),
             ])
             ->filters([

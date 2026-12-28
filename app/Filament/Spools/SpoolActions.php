@@ -8,6 +8,7 @@ use App\Filament\Locations\LocationField;
 use App\Filament\NumberField;
 use App\Filament\Projects\ProjectSelect;
 use App\Filament\Resources\FilamentBrands\FilamentBrandResource;
+use App\Filament\Stock\CostSelect;
 use App\Filament\Stock\StockActions;
 use App\Models\EmptySpool;
 use App\Models\Project;
@@ -38,6 +39,7 @@ class SpoolActions
     {
         return self::takeOut('logPrint', 'Log print', Heroicon::OutlinedPrinter, 'Filament used', 'Print logged', [
             ProjectSelect::make()->required(),
+            CostSelect::make(fn (Spool $record) => $record->supply),
             TextInput::make('reason')
                 ->label('Print')
                 ->placeholder('What you printed (optional)')
@@ -52,6 +54,7 @@ class SpoolActions
     {
         return self::takeOut('use', 'Use', Heroicon::OutlinedScissors, 'Amount used', 'Use saved', [
             ProjectSelect::make()->required(),
+            CostSelect::make(fn (Spool $record) => $record->supply),
         ], self::useForProject(...))
             ->hidden(fn (Spool $record) => $record->supply->isFilament());
     }
@@ -225,7 +228,13 @@ class SpoolActions
     /** @param  array<string, mixed>  $data */
     private static function useForProject(Spool $spool, array $data): void
     {
-        $spool->supply->useFromSpool($spool, (float) $data['quantity'], $data['reason'] ?? null, Project::query()->findOrFail($data['project_id']));
+        $spool->supply->useFromSpool(
+            $spool,
+            (float) $data['quantity'],
+            $data['reason'] ?? null,
+            Project::query()->findOrFail($data['project_id']),
+            $spool->supply->purchases()->find($data['cost_purchase_id'] ?? null),
+        );
     }
 
     private static function make(string $name, string $label, Heroicon $icon): Action
