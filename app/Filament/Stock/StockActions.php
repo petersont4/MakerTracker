@@ -23,7 +23,6 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Js;
-use Illuminate\Support\Str;
 use Livewire\Component;
 
 /**
@@ -148,7 +147,7 @@ class StockActions
             Notification::make()
                 ->danger()
                 ->title('Not saved')
-                ->body($exception->getMessage().($instead === null ? '' : ' If there is more, '.Str::lower($instead->getLabel()).' it first.'))
+                ->body($exception->getMessage())
                 ->actions($instead === null ? [] : [$instead])
                 ->send();
         } catch (ProjectIsComplete $exception) {

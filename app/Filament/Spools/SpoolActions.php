@@ -287,7 +287,7 @@ class SpoolActions
         Notification::make()
             ->danger()
             ->title('Not saved')
-            ->body("{$message} If there is more, {$correction} it first.")
+            ->body($message)
             ->actions([
                 Action::make($correction)
                     ->button()
