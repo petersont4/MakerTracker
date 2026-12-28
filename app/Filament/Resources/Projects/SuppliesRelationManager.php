@@ -25,6 +25,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 
 /**
@@ -35,7 +36,7 @@ use Illuminate\Support\Str;
 class SuppliesRelationManager extends RelationManager
 {
     /** Why nothing can be changed. */
-    public const COMPLETE = 'This project is complete. To change this, change its status first.';
+    public const COMPLETE = 'Complete. Change the status to edit this.';
 
     protected static string $relationship = 'uses';
 
@@ -67,7 +68,12 @@ class SuppliesRelationManager extends RelationManager
                 TextColumn::make('quantity')
                     ->state(fn (StockChange $record) => $record->supply->unit->format($record->batchQuantity())),
                 TextColumn::make('cost')
-                    ->state(fn (StockChange $record) => $record->batchCost() === null ? 'Unknown' : Money::perUnit($record->batchCost()))
+                    ->state(fn (StockChange $record) => match (true) {
+                        $record->batchCost() === null => 'Unknown',
+                        // A single resistor can cost less than a cent.
+                        $record->batchCost() < 0.01 => Money::perUnit($record->batchCost()),
+                        default => Number::currency($record->batchCost()),
+                    })
                     ->color(fn (StockChange $record) => $record->batchCost() === null ? 'danger' : null)
                     ->description(fn (StockChange $record) => $this->unitCost($record)),
                 TextColumn::make('location')
@@ -108,9 +114,11 @@ class SuppliesRelationManager extends RelationManager
                     ->afterStateUpdated(function (?int $state, Set $set) {
                         $supply = Supply::query()->find($state);
                         $set('location', $supply === null || $supply->hasSpools() ? null : $this->likelyLocation($supply));
-                        $set('spool_id', $supply?->hasSpools() ? $this->onlyKey($this->spoolOptions($supply)) : null);
+                        $set('spool_id', $supply?->hasSpools() ? $this->likelySpool($supply) : null);
                         $set('cost_purchase_id', null);
                     }),
+                $this->quantity(fn (Get $get) => $this->chosen($get))
+                    ->visible(fn (Get $get) => $this->chosen($get) !== null),
                 Select::make('location')
                     ->options(fn (Get $get) => StockActions::locationOptions($this->chosen($get)))
                     ->selectablePlaceholder(false)
@@ -123,8 +131,6 @@ class SuppliesRelationManager extends RelationManager
                     ->selectablePlaceholder(false)
                     ->required()
                     ->visible(fn (Get $get) => $this->chosen($get)?->hasSpools() === true),
-                $this->quantity(fn (Get $get) => $this->chosen($get))
-                    ->visible(fn (Get $get) => $this->chosen($get) !== null),
                 CostSelect::make(fn (Get $get) => $this->chosen($get)),
                 $this->note(),
             ])
@@ -166,7 +172,7 @@ class SuppliesRelationManager extends RelationManager
                     ->helperText(function (StockChange $record) {
                         $left = $record->spool?->left() ?? $record->supply->stockAt($record->location_id);
 
-                        return "{$record->supply->unit->format($left)} more in stock.";
+                        return "{$record->supply->unit->format($left)} left.";
                     }),
                 CostSelect::make(fn (StockChange $record) => $record->supply),
                 $this->note(),
@@ -194,7 +200,7 @@ class SuppliesRelationManager extends RelationManager
             ->tooltip('Remove')
             ->requiresConfirmation()
             ->modalHeading(fn (StockChange $record) => "Remove {$record->supply->name}")
-            ->modalDescription(fn (StockChange $record) => "The {$record->supply->unit->format($record->batchQuantity())} goes back into stock.")
+            ->modalDescription(fn (StockChange $record) => "Puts {$record->supply->unit->format($record->batchQuantity())} back in stock.")
             ->modalSubmitActionLabel('Remove')
             ->action(function (Action $action, StockChange $record) {
                 StockActions::attempt($action, fn () => $record->supply->undoStockChange($record));
@@ -205,7 +211,10 @@ class SuppliesRelationManager extends RelationManager
     /** The unit depends on the supply. */
     private function quantity(Closure $supply): TextInput
     {
-        return StockActions::quantity($supply)->rule('gt:0');
+        return StockActions::quantity($supply)
+            // A spool or roll is never used as a whole, so this can't look like a number of those.
+            ->label(fn (TextInput $component) => $component->evaluate($supply)?->hasSpools() ? 'Amount' : 'Quantity')
+            ->rule('gt:0');
     }
 
     private function note(): TextInput
@@ -231,12 +240,18 @@ class SuppliesRelationManager extends RelationManager
             : $this->onlyKey(StockActions::locationOptions($supply));
     }
 
-    /** @return Collection<int, string> The ones that aren't empty, such as "#12: 640 g, Filament Row 1 > Section 1". */
+    /** The one with the least left, because an open one is used before a new one. */
+    private function likelySpool(Supply $supply): ?int
+    {
+        return $supply->spools()->withLeft()->notEmpty()->orderBy('amount_left')->orderBy('id')->first()?->id;
+    }
+
+    /** @return Collection<int, string> The ones that aren't empty, such as "#12: 640 g left, Filament Row 1 > Section 1". */
     private function spoolOptions(Supply $supply): Collection
     {
         return $supply->spools()->withLeft()->notEmpty()->with('location.parent.parent')->orderBy('id')->get()->toBase()
             ->mapWithKeys(fn (Spool $spool) => [$spool->id => collect([
-                "{$spool->number()}: {$supply->unit->format($spool->left())}",
+                "{$spool->number()}: {$supply->unit->format($spool->left())} left",
                 $spool->location?->fullName(),
             ])->filter()->implode(', ')]);
     }

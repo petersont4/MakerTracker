@@ -338,7 +338,7 @@ trait HasStock
     private function refuseMoreThanAt(float $quantity, ?int $locationId): void
     {
         if ($quantity > $this->stockAt($locationId)) {
-            throw new NotEnoughStock("Only {$this->unit->format($this->stockAt($locationId))} is recorded there.");
+            throw new NotEnoughStock("Only {$this->unit->format($this->stockAt($locationId))} in stock there.");
         }
     }
 

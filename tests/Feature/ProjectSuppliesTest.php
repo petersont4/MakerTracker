@@ -120,7 +120,7 @@ class ProjectSuppliesTest extends TestCase
         // The last one comes from the cheaper purchase.
         $this->assertCost(17);
 
-        Livewire::test(EditProject::class, ['record' => $this->project->id])->assertSee('Cost so far: $17.00');
+        Livewire::test(EditProject::class, ['record' => $this->project->id])->assertSee('Cost: $17.00');
         Livewire::test(ListProjects::class)->assertSee('$17.00');
         $this->tab()->assertCanSeeTableRecords([$this->use()])->assertCountTableRecords(1)->assertSee('4 pcs')->assertSee('$17.00')->assertSee('Different costs');
     }
@@ -151,9 +151,15 @@ class ProjectSuppliesTest extends TestCase
     public function test_a_roll_is_used_from_the_project(): void
     {
         $supply = $this->wire(10, 30);
-        [$first] = $supply->spools()->orderBy('id')->get()->all();
+        [$first, $second] = $supply->spools()->orderBy('id')->get()->all();
+        $supply->shrinkSpool($second, 60);
 
-        $this->add($supply, ['quantity' => 5])->assertHasFormErrors(['spool_id' => 'required']);
+        // Only the amount is asked. The open roll is filled in, and another one can be chosen.
+        $this->add($supply, ['quantity' => null])->assertHasFormErrors(['quantity' => 'required']);
+        $this->add($supply, ['quantity' => 5])->assertHasNoFormErrors();
+        $this->assertSame([100.0, 35.0], [$first->left(), $second->left()]);
+        $supply->undoStockChange($this->use());
+
         $this->add($supply, ['spool_id' => $first->id, 'quantity' => 12.5])->assertHasNoFormErrors();
         $this->assertSame(87.5, $first->left());
         $this->assertCost(3.75);
@@ -236,12 +242,12 @@ class ProjectSuppliesTest extends TestCase
         $this->assertSame('Lamp', $this->use()->reason);
     }
 
-    public function test_an_unknown_cost_is_mentioned(): void
+    public function test_an_unknown_cost_counts_as_nothing_and_is_marked(): void
     {
         $this->pieces([5, null])->useStock(2, $this->drawer->id, $this->project);
         $this->pieces([5, 1.5])->useStock(2, $this->drawer->id, $this->project);
 
-        Livewire::test(EditProject::class, ['record' => $this->project->id])->assertSee('Cost so far: $3.00, without 1 supply with an unknown cost');
+        Livewire::test(EditProject::class, ['record' => $this->project->id])->assertSee('Cost: $3.00');
         $this->tab()->assertSee('Unknown');
     }
 

@@ -8,7 +8,6 @@ use App\Models\Project;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Support\Number;
-use Illuminate\Support\Str;
 use Livewire\Attributes\On;
 
 /** @method Project getRecord() */
@@ -19,13 +18,7 @@ class EditProject extends EditRecord
 
     public function getSubheading(): string
     {
-        $project = $this->getRecord()->load(Project::COST_RELATIONS);
-        $cost = ($project->isComplete() ? 'Cost: ' : 'Cost so far: ').Number::currency($project->cost());
-        $unknown = $project->suppliesWithoutCost();
-
-        return $unknown === 0
-            ? $cost
-            : "{$cost}, without {$unknown} ".Str::plural('supply', $unknown).' with an unknown cost';
+        return 'Cost: '.Number::currency($this->getRecord()->load(Project::COST_RELATIONS)->cost());
     }
 
     protected function getHeaderActions(): array

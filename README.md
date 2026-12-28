@@ -126,7 +126,7 @@ What a project uses is on its page, along with the cost so far:
   weighed or counted since then is an exception, because that already says how much was really left.
 - **Add tools** keeps track of which tools were used. They don't add to the cost.
 
-A supply without any known cost counts as nothing, and the project says so. Once a project is complete, its supplies
+A supply without any known cost counts as nothing, and is marked as unknown. Once a project is complete, its supplies
 and tools can't change until it gets another status.
 
 ## A test site with sample data
