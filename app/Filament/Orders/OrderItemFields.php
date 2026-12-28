@@ -5,6 +5,7 @@ namespace App\Filament\Orders;
 use App\Enums\Unit;
 use App\Filament\Purchases\PurchaseFields;
 use App\Filament\Spools\FilamentFields;
+use App\Models\NeededSupply;
 use App\Models\OrderItem;
 use App\Models\PackageType;
 use App\Models\Supply;
@@ -18,6 +19,7 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 
 /**
  * One item on an order: a tool or a supply, how much of it, and what it costs.
@@ -38,6 +40,7 @@ class OrderItemFields
                     fn () => self::find($get('item'))?->purchaseUnit() ?? Unit::Pieces,
                     fn () => self::find($get('item'))?->purchasePackage(),
                 )),
+            self::projects(),
         ];
     }
 
@@ -51,7 +54,7 @@ class OrderItemFields
     {
         $item = self::find($data['item'] ?? null);
 
-        return Arr::except($data, 'item') + ($item === null ? [] : [
+        return Arr::except($data, ['item', 'needed']) + ($item === null ? [] : [
             'supply_id' => $item instanceof Supply ? $item->id : null,
             'tool_id' => $item instanceof Tool ? $item->id : null,
             'package_size' => 1,
@@ -75,6 +78,39 @@ class OrderItemFields
         };
     }
 
+    /** Which projects it is for. Only the ones that have it on their order list can be chosen. */
+    private static function projects(): Select
+    {
+        $options = fn (Get $get, mixed $record) => self::neededOptions(self::find($get('item')), $record instanceof OrderItem ? $record : null);
+
+        return Select::make('needed')
+            ->label('Projects')
+            ->multiple()
+            ->options($options)
+            ->placeholder('None')
+            ->visible(fn (Get $get, mixed $record) => $options($get, $record)->isNotEmpty())
+            ->columnSpanFull();
+    }
+
+    /** @return Collection<int, string> Such as "Desk lamp: 8 pcs", by the id of the NeededSupply. */
+    private static function neededOptions(Tool|Supply|null $item, ?OrderItem $record): Collection
+    {
+        if (! $item instanceof Supply) {
+            return collect();
+        }
+
+        $onThisOrder = $record === null ? collect() : $record->neededSupplies()->get()->toBase()
+            ->mapWithKeys(fn (NeededSupply $needed) => [$needed->id => (float) $needed->pivot->quantity]);
+
+        return $item->neededSupplies()->ofOpenProjects()->with('project')->orderBy('id')->get()->toBase()
+            ->mapWithKeys(fn (NeededSupply $needed) => [$needed->id => [
+                'name' => $needed->project->name,
+                'quantity' => round($needed->to_order + $onThisOrder->get($needed->id, 0), 3),
+            ]])
+            ->filter(fn (array $option) => $option['quantity'] > 0)
+            ->map(fn (array $option) => "{$option['name']}: {$item->unit->format($option['quantity'])}");
+    }
+
     private static function item(): Select
     {
         return Select::make('item')
@@ -86,7 +122,11 @@ class OrderItemFields
             ->required()
             ->live()
             // What is in one package is usually the same as the last time.
-            ->afterStateUpdated(fn (?string $state, Set $set) => $set('package_size', self::usualSize($state)))
+            ->afterStateUpdated(function (?string $state, Set $set) {
+                $item = self::find($state);
+                $set('package_size', $item === null ? null : self::usualSize($item));
+                $set('needed', self::neededOptions($item, null)->keys()->map(strval(...))->all());
+            })
             ->disabled(fn (mixed $record) => $record instanceof OrderItem && $record->isHandled())
             ->noOptionsMessage('Use the + button to add one.')
             ->noSearchResultsMessage('Not in the list yet. Use the + button to add it.')
@@ -154,11 +194,10 @@ class OrderItemFields
             ->all();
     }
 
-    private static function usualSize(?string $key): ?float
+    /** How much was in one package the last time. Null when it doesn't come in packages, or was never bought. */
+    public static function usualSize(Tool|Supply $item): ?float
     {
-        $item = self::find($key);
-
-        return $item?->purchasePackage() === null
+        return $item->purchasePackage() === null
             ? null
             : $item->purchases()->latest('id')->value('package_size')
                 ?? $item->orderItems()->latest('id')->value('package_size')

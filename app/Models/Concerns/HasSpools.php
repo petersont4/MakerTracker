@@ -167,6 +167,7 @@ trait HasSpools
             }
 
             $this->takeOffSpool($spool, $quantity, $type, $reason, $batch, $project, $costPurchase);
+            $this->takeOffNeeded($project, $quantity, $batch);
         });
     }
 

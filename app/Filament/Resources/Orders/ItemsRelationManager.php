@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Orders;
 
 use App\Filament\Orders\OrderActions;
 use App\Filament\Orders\OrderItemFields;
+use App\Models\NeededSupply;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Support\Money;
@@ -42,7 +43,7 @@ class ItemsRelationManager extends RelationManager
     {
         return $table
             ->modelLabel('item')
-            ->modifyQueryUsing(fn ($query) => $query->with(['order.items', 'purchases', 'supply.packageType', 'tool']))
+            ->modifyQueryUsing(fn ($query) => $query->with(['order.items', 'purchases', 'supply.packageType', 'tool', 'neededSupplies.project']))
             ->defaultSort('id')
             ->paginated(false)
             ->recordAction(null)
@@ -50,6 +51,7 @@ class ItemsRelationManager extends RelationManager
                 TextColumn::make('name')
                     ->label('Item')
                     ->state(fn (OrderItem $record) => $record->name())
+                    ->description(fn (OrderItem $record) => $record->neededSupplies->isEmpty() ? null : 'For '.$record->neededSupplies->pluck('project.name')->join(', ', ' and '))
                     ->wrap(),
                 TextColumn::make('status')
                     ->state(fn (OrderItem $record) => $record->status())
@@ -79,7 +81,12 @@ class ItemsRelationManager extends RelationManager
                 CreateAction::make()
                     ->label('Add item')
                     ->modalHeading('Add item')
-                    ->mutateDataUsing(fn (array $data) => OrderItemFields::toRecord($data))
+                    ->using(function (array $data) {
+                        $item = $this->getOwnerRecord()->items()->create(OrderItemFields::toRecord($data));
+                        $item->orderFor($data['needed'] ?? []);
+
+                        return $item;
+                    })
                     ->after(fn () => $this->dispatch(OrderActions::CHANGED)),
             ])
             ->recordActions([
@@ -87,8 +94,14 @@ class ItemsRelationManager extends RelationManager
                 ActionGroup::make([
                     EditAction::make()
                         ->modalHeading(fn (OrderItem $record) => 'Edit '.$record->name())
-                        ->mutateRecordDataUsing(fn (array $data, OrderItem $record) => ['item' => $record->item() === null ? null : OrderItemFields::key($record->item())] + $data)
-                        ->mutateDataUsing(fn (array $data) => OrderItemFields::toRecord($data))
+                        ->mutateRecordDataUsing(fn (array $data, OrderItem $record) => [
+                            'item' => $record->item() === null ? null : OrderItemFields::key($record->item()),
+                            'needed' => $record->neededSupplies->map(fn (NeededSupply $needed) => (string) $needed->id)->all(),
+                        ] + $data)
+                        ->using(function (OrderItem $record, array $data) {
+                            $record->update(OrderItemFields::toRecord($data));
+                            $record->unsetRelations()->orderFor($data['needed'] ?? []);
+                        })
                         // Otherwise there is nothing to choose from when its item was deleted.
                         ->visible(fn (OrderItem $record) => $record->item() !== null)
                         ->after(fn () => $this->dispatch(OrderActions::CHANGED)),

@@ -63,6 +63,7 @@ class ProjectResource extends Resource
     {
         return [
             SuppliesRelationManager::class,
+            NeededRelationManager::class,
             ToolsRelationManager::class,
         ];
     }

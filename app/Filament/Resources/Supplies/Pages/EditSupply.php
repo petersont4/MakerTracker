@@ -20,6 +20,11 @@ class EditSupply extends EditRecord
         $supply = $this->getRecord();
         $inStock = $supply->unit->format($supply->totalStock()).' in stock';
         $onOrder = $supply->quantityOnOrder();
+        $setAside = $supply->setAside();
+
+        if ($setAside > 0) {
+            $inStock .= ", {$supply->unit->format($setAside)} set aside";
+        }
 
         if ($onOrder > 0) {
             $inStock .= ", {$supply->unit->format($onOrder)} on order";

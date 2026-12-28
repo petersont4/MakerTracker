@@ -26,6 +26,9 @@ use Illuminate\Support\Str;
  */
 trait HasStock
 {
+    /** Off while a use is replaced by another one, because its stock isn't free in between. */
+    private bool $dividesStock = true;
+
     /** @return HasMany<StockChange, $this> */
     public function stockChanges(): HasMany
     {
@@ -86,6 +89,7 @@ trait HasStock
         $this->changeStock(function (string $batch) use ($quantity, $locationId, $project, $costPurchase, $reason) {
             $this->refuseComplete($project);
             $this->takeOut(StockChangeType::Used, $quantity, $locationId, $reason, $batch, $project, $costPurchase);
+            $this->takeOffNeeded($project, $quantity, $batch);
         });
     }
 
@@ -117,7 +121,13 @@ trait HasStock
                 return;
             }
 
-            $this->undoStockChange($use);
+            $this->dividesStock = false;
+
+            try {
+                $this->undoStockChange($use);
+            } finally {
+                $this->dividesStock = true;
+            }
 
             $use->spool === null
                 ? $this->useStock($quantity, $use->location_id, $use->project, $costPurchase, $reason)
@@ -180,6 +190,7 @@ trait HasStock
     {
         $this->changeStock(function () use ($change) {
             $this->refuseComplete($change->project);
+            $this->putBackNeeded($change);
 
             if ($change->spool !== null) {
                 $this->undoSpoolChange($change);
@@ -293,8 +304,11 @@ trait HasStock
 
             $change((string) Str::ulid());
 
-            // Every location with stock is one of its locations.
             $this->unsetRelation('stockPerLocation');
+
+            if ($this->dividesStock) {
+                $this->divideStock();
+            }
 
             if ($this->hasSpools()) {
                 $this->syncSpoolLocations();
@@ -302,6 +316,7 @@ trait HasStock
                 return;
             }
 
+            // Every location with stock is one of its locations.
             $this->locations()->syncWithoutDetaching($this->stockPerLocation->where('quantity', '!=', 0)->pluck('location_id')->filter()->all());
             $this->unsetRelation('locations');
         });

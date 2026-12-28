@@ -24,7 +24,7 @@ class LocationMap extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMap;
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 6;
 
     protected static string|UnitEnum|null $navigationGroup = 'Inventory';
 

@@ -7,6 +7,7 @@ use App\Filament\Resources\Supplies\SupplyResource;
 use App\Filament\Spools\SpoolActions;
 use App\Filament\Stock\CostSelect;
 use App\Filament\Stock\StockActions;
+use App\Filament\Stock\UseAnyway;
 use App\Models\Project;
 use App\Models\Spool;
 use App\Models\StockChange;
@@ -132,6 +133,7 @@ class SuppliesRelationManager extends RelationManager
                     ->required()
                     ->visible(fn (Get $get) => $this->chosen($get)?->hasSpools() === true),
                 CostSelect::make(fn (Get $get) => $this->chosen($get)),
+                UseAnyway::make(fn (Get $get) => $this->chosen($get), fn () => $this->getOwnerRecord()),
                 $this->note(),
             ])
             ->action(function (Action $action, array $data) {
@@ -147,7 +149,7 @@ class SuppliesRelationManager extends RelationManager
                 }
 
                 StockActions::attempt($action, $use, $this->correctInstead($supply, $spool ?? null));
-                $this->done('Supply added');
+                $this->done('Supply added', $supply);
             });
     }
 
@@ -175,6 +177,7 @@ class SuppliesRelationManager extends RelationManager
                         return "{$record->supply->unit->format($left)} left.";
                     }),
                 CostSelect::make(fn (StockChange $record) => $record->supply),
+                UseAnyway::make(fn (StockChange $record) => $record->supply, fn () => $this->getOwnerRecord(), fn (StockChange $record) => $record->batchQuantity()),
                 $this->note(),
             ])
             ->action(function (Action $action, StockChange $record, array $data) {
@@ -187,7 +190,7 @@ class SuppliesRelationManager extends RelationManager
                     $record->supply->purchases()->find($costPurchaseId),
                     $data['reason'],
                 ), $this->correctInstead($record->supply, $record->spool));
-                $this->done('Saved');
+                $this->done('Saved', $record->supply);
             });
     }
 
@@ -204,7 +207,7 @@ class SuppliesRelationManager extends RelationManager
             ->modalSubmitActionLabel('Remove')
             ->action(function (Action $action, StockChange $record) {
                 StockActions::attempt($action, fn () => $record->supply->undoStockChange($record));
-                $this->done('Supply removed');
+                $this->done('Supply removed', $record->supply);
             });
     }
 
@@ -214,6 +217,7 @@ class SuppliesRelationManager extends RelationManager
         return StockActions::quantity($supply)
             // A spool or roll is never used as a whole, so this can't look like a number of those.
             ->label(fn (TextInput $component) => $component->evaluate($supply)?->hasSpools() ? 'Amount' : 'Quantity')
+            ->live(debounce: 400)
             ->rule('gt:0');
     }
 
@@ -286,9 +290,9 @@ class SuppliesRelationManager extends RelationManager
                 : SpoolResource::getUrl('view', ['record' => $spool]), shouldOpenInNewTab: true);
     }
 
-    private function done(string $title): void
+    private function done(string $title, Supply $supply): void
     {
-        Notification::make()->success()->title($title)->send();
+        Notification::make()->success()->title($title)->body($supply->describeBackOnOrderLists())->send();
 
         // The cost at the top of the page changes too.
         $this->dispatch(StockActions::CHANGED);

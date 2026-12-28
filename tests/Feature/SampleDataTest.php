@@ -35,7 +35,7 @@ class SampleDataTest extends TestCase
             $this->assertSame($user->password, User::query()->where('username', 'pat')->sole()->password);
             $this->assertSame(4, User::count());
             $this->assertSame(6, Tool::count());
-            $this->assertSame([3, 2, 1], [Order::count(), Order::query()->open()->count(), Order::query()->late()->count()]);
+            $this->assertSame([4, 3, 1], [Order::count(), Order::query()->open()->count(), Order::query()->late()->count()]);
             $this->assertSame(12, Supply::count());
             $this->assertSame([12, 11], [Spool::count(), Spool::query()->notEmpty()->count()]);
             $this->assertSame(3, Customer::count());

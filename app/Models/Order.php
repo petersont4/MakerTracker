@@ -38,6 +38,8 @@ class Order extends Model
 
     protected static function booted(): void
     {
+        // The database deletes its items, without telling them.
+        static::deleting(fn (self $order) => $order->items->each(fn (OrderItem $item) => $item->orderFor([])));
         static::updated(fn (self $order) => $order->updatePurchases());
     }
 
@@ -134,6 +136,10 @@ class Order extends Model
                 $item = $this->items->findOrFail($row['order_item_id']);
                 $item->refuseMoreThanOnOrder($row['packages']);
 
+                if ($item->item() instanceof Supply) {
+                    $item->setAside($row['packages'] * $item->package_size);
+                }
+
                 // Each location gets a purchase of its own, so it can be taken back without touching the others.
                 $purchase = $item->item()->purchases()->create([
                     'order_item_id' => $item->id,
@@ -156,12 +162,12 @@ class Order extends Model
     }
 
     /** Cancels everything that didn't arrive yet. */
-    public function cancel(?string $note = null): void
+    public function cancel(?string $note = null, bool $isStillNeeded = true): void
     {
-        $this->changeItems(function () use ($note) {
+        $this->changeItems(function () use ($note, $isStillNeeded) {
             foreach ($this->items as $item) {
                 if ($item->packagesOnOrder() > 0) {
-                    $item->cancel($item->packagesOnOrder(), $note);
+                    $item->cancel($item->packagesOnOrder(), $note, $isStillNeeded);
                 }
             }
         });

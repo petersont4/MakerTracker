@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -43,7 +44,15 @@ class Project extends Model
     {
         static::deleted(fn (self $project) => Storage::disk(self::PHOTO_DISK)->delete($project->photos ?? []));
 
+        // The database deletes what it needed along with it, so what was set aside is free then.
+        static::deleting(fn (self $project) => $project->neededSupplies->loadMissing('supply'));
+        static::deleted(fn (self $project) => $project->updateSetAside());
+
         static::updated(function (self $project) {
+            if ($project->wasChanged('project_status_id')) {
+                $project->updateSetAside();
+            }
+
             $removed = array_diff($project->getOriginal('photos') ?? [], $project->photos ?? []);
             Storage::disk(self::PHOTO_DISK)->delete($removed);
         });
@@ -79,6 +88,24 @@ class Project extends Model
     public function uses(): HasMany
     {
         return $this->stockChanges()->whereIn('id', StockChange::query()->selectRaw('min(id)')->whereNotNull('project_id')->groupBy('batch'));
+    }
+
+    /** @return HasMany<NeededSupply, $this> */
+    public function neededSupplies(): HasMany
+    {
+        return $this->hasMany(NeededSupply::class);
+    }
+
+    /** Nothing is set aside for a complete project, so this changes when its status does. */
+    public function updateSetAside(): void
+    {
+        $this->neededSupplies->each(fn (NeededSupply $needed) => $needed->supply->updateSetAside());
+    }
+
+    /** @param  Builder<static>  $query */
+    public function scopeOpen(Builder $query): void
+    {
+        $query->whereHas('status', fn (Builder $query) => $query->where('is_complete', false));
     }
 
     /** @return BelongsToMany<Tool, $this> */

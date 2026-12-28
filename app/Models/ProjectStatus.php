@@ -34,6 +34,10 @@ class ProjectStatus extends Model
     {
         // A new one goes at the end of the list.
         static::creating(fn (self $status) => $status->position ??= self::query()->max('position') + 1);
+
+        static::updated(fn (self $status) => $status->wasChanged('is_complete')
+            ? $status->projects->each(fn (Project $project) => $project->updateSetAside())
+            : null);
     }
 
     /** @return HasMany<Project, $this> */
