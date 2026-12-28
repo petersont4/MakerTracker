@@ -4,6 +4,7 @@ namespace App\Models\Concerns;
 
 use App\Enums\StockChangeType;
 use App\Exceptions\NotEnoughStock;
+use App\Exceptions\ProjectIsComplete;
 use App\Models\Location;
 use App\Models\Project;
 use App\Models\Purchase;
@@ -71,7 +72,59 @@ trait HasStock
     public function shrink(float $quantity, ?int $locationId, ?string $reason = null): void
     {
         $this->refuseSpools();
-        $this->changeStock(fn (string $batch) => $this->takeOut($quantity, $locationId, $reason, $batch));
+        $this->changeStock(fn (string $batch) => $this->takeOut(StockChangeType::Shrink, $quantity, $locationId, $reason, $batch));
+    }
+
+    /**
+     * Takes out what is used for a project. The most expensive goes first.
+     *
+     * @param  ?Purchase  $costPurchase  Makes all of it cost as much as this purchase, which then goes first.
+     */
+    public function useStock(float $quantity, ?int $locationId, Project $project, ?Purchase $costPurchase = null, ?string $reason = null): void
+    {
+        $this->refuseSpools();
+        $this->changeStock(function (string $batch) use ($quantity, $locationId, $project, $costPurchase, $reason) {
+            $this->refuseComplete($project);
+            $this->takeOut(StockChangeType::Used, $quantity, $locationId, $reason, $batch, $project, $costPurchase);
+        });
+    }
+
+    /**
+     * Corrects something that was used for a project, also from a spool. It keeps its date and location. When
+     * less was used, the rest goes back into stock.
+     *
+     * @param  ?Purchase  $costPurchase  The purchase whose cost counts. Without one, it is the highest cost.
+     */
+    public function changeUse(StockChange $use, float $quantity, ?Purchase $costPurchase, ?string $reason): void
+    {
+        DB::transaction(function () use ($use, $quantity, $costPurchase, $reason) {
+            $this->refuseComplete($use->project);
+            $isSameQuantity = round($quantity, 3) === $use->batchQuantity();
+
+            // What a spool costs doesn't depend on what is left of each purchase, so its stock stays as it is.
+            if ($isSameQuantity && $use->spool !== null) {
+                $use->batchChanges()->update([
+                    'cost_purchase_id' => ($costPurchase ?? $this->mostExpensivePurchaseLeft() ?? $use->costPurchase)?->id,
+                    'reason' => $reason,
+                ]);
+
+                return;
+            }
+
+            if ($isSameQuantity && $use->cost_purchase_id === $costPurchase?->id) {
+                $use->batchChanges()->update(['reason' => $reason]);
+
+                return;
+            }
+
+            $this->undoStockChange($use);
+
+            $use->spool === null
+                ? $this->useStock($quantity, $use->location_id, $use->project, $costPurchase, $reason)
+                : $this->useFromSpool($use->spool, $quantity, $reason, $use->project, $costPurchase);
+
+            $this->stockChanges()->latest('id')->first()->batchChanges()->update(['created_at' => $use->created_at]);
+        });
     }
 
     /**
@@ -90,7 +143,7 @@ trait HasStock
             $difference = round($counted - $this->stockAt($locationId), 3);
 
             if ($difference < 0) {
-                $this->takeOut(-$difference, $locationId, $reason ?? StockChange::COUNTED, $batch);
+                $this->takeOut(StockChangeType::Shrink, -$difference, $locationId, $reason ?? StockChange::COUNTED, $batch);
                 $changes[StockChangeType::Shrink->value] = -$difference;
 
                 return;
@@ -126,6 +179,8 @@ trait HasStock
     public function undoStockChange(StockChange $change): void
     {
         $this->changeStock(function () use ($change) {
+            $this->refuseComplete($change->project);
+
             if ($change->spool !== null) {
                 $this->undoSpoolChange($change);
 
@@ -252,25 +307,38 @@ trait HasStock
         });
     }
 
-    private function takeOut(float $quantity, ?int $locationId, ?string $reason, string $batch): void
+    private function takeOut(StockChangeType $type, float $quantity, ?int $locationId, ?string $reason, string $batch, ?Project $project = null, ?Purchase $costPurchase = null): void
     {
         $this->refuseMoreThanAt($quantity, $locationId);
+        $leftPerPurchase = $this->leftPerPurchase();
 
-        foreach ($this->leftPerPurchase() as $purchaseId => $left) {
+        if ($costPurchase !== null) {
+            $leftPerPurchase = [$costPurchase->id => $leftPerPurchase[$costPurchase->id]] + $leftPerPurchase;
+        }
+
+        foreach ($leftPerPurchase as $purchaseId => $left) {
             $taken = min($quantity, $left);
 
             if ($taken > 0) {
                 // The key is empty for what was found.
-                $this->record(StockChangeType::Shrink, -$taken, $locationId, $reason, $batch, $purchaseId === '' ? null : $purchaseId);
+                $this->record($type, -$taken, $locationId, $reason, $batch, $purchaseId === '' ? null : $purchaseId, costPurchase: $costPurchase, project: $project);
                 $quantity = round($quantity - $taken, 3);
             }
+        }
+    }
+
+    private function refuseComplete(?Project $project): void
+    {
+        // Asked again, because the project can have been completed in the meantime.
+        if ($project?->fresh()->isComplete()) {
+            throw new ProjectIsComplete($project);
         }
     }
 
     private function refuseMoreThanAt(float $quantity, ?int $locationId): void
     {
         if ($quantity > $this->stockAt($locationId)) {
-            throw new NotEnoughStock("Only {$this->unit->format($this->stockAt($locationId))} is recorded there.");
+            throw NotEnoughStock::onlyAvailable($this->stockAt($locationId), $this->unit);
         }
     }
 

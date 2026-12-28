@@ -24,7 +24,7 @@ class EditTool extends EditRecord
     {
         return [
             OnOrder::keepWhileOnOrder(DeleteAction::make())
-                ->modalDescription('This also deletes its purchases. You can\'t undo this.'),
+                ->modalDescription('This also deletes its purchases and takes it off its projects. You can\'t undo this.'),
         ];
     }
 }

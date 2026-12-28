@@ -65,6 +65,7 @@ Rows and columns are counted from the top left, in the holes of the board. On Mu
 Supplies that are counted in pieces are counted per location. A purchase goes into stock by itself. The
 **Stock** tab of a supply has the other ways to change it:
 
+- **Use** takes some out for a project.
 - **Count** saves how much there really is. Less than recorded is Shrink. More comes from the stock without a
   location first, and the rest is added as found, at no cost.
 - **Shrink** takes some out without a project, at the cost of the most expensive purchase that has some left.
@@ -116,6 +117,17 @@ received or canceled, and don't count as stock before that.
 A project has a status, and is for a customer or for yourself. The statuses are managed under
 **Settings > Project statuses**. "Complete" always stays, and others can count as complete
 too, which is how the app knows that a project is finished.
+
+What a project uses is on its page, along with the cost so far:
+
+- **Add supply** takes it out of stock right away. It costs as much as the most expensive purchase that has some
+  left, unless another purchase is chosen under **Cost**.
+- Something can be edited or removed later, and the difference goes back into stock. A spool, roll or bottle that was
+  weighed or counted since then is an exception, because that already says how much was really left.
+- **Add tools** keeps track of which tools were used. They don't add to the cost.
+
+A supply without any known cost counts as nothing, and is marked as unknown. Once a project is complete, its supplies
+and tools can't change until it gets another status.
 
 ## A test site with sample data
 

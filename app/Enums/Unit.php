@@ -37,6 +37,12 @@ enum Unit: string implements HasLabel
         };
     }
 
+    /** Goes after what one costs, such as "each" or "per foot". */
+    public function per(): string
+    {
+        return $this === self::Pieces ? 'each' : 'per '.$this->singular();
+    }
+
     /** What an amount of it is called, as in "Weight per spool". */
     public function measure(): string
     {

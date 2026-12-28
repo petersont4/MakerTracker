@@ -14,6 +14,7 @@ use App\Models\StockChange;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -70,10 +71,14 @@ trait HasSpools
         ])->filter()->implode(' ');
     }
 
-    /** Takes what was used off a spool. */
-    public function useFromSpool(Spool $spool, float $quantity, ?string $reason = null, ?Project $project = null): void
+    /**
+     * Takes what was used off a spool.
+     *
+     * @param  ?Purchase  $costPurchase  The purchase whose cost counts. Without one, it is the highest cost.
+     */
+    public function useFromSpool(Spool $spool, float $quantity, ?string $reason = null, ?Project $project = null, ?Purchase $costPurchase = null): void
     {
-        $this->takeOffCurrentSpool($spool, $quantity, StockChangeType::Used, $reason, $project);
+        $this->takeOffCurrentSpool($spool, $quantity, StockChangeType::Used, $reason, $project, $costPurchase);
     }
 
     /** Takes some off a spool without a project. */
@@ -151,26 +156,28 @@ trait HasSpools
         return $difference;
     }
 
-    private function takeOffCurrentSpool(Spool $spool, float $quantity, StockChangeType $type, ?string $reason, ?Project $project = null): void
+    private function takeOffCurrentSpool(Spool $spool, float $quantity, StockChangeType $type, ?string $reason, ?Project $project = null, ?Purchase $costPurchase = null): void
     {
-        $this->changeStock(function (string $batch) use ($spool, $quantity, $type, $reason, $project) {
+        $this->changeStock(function (string $batch) use ($spool, $quantity, $type, $reason, $project, $costPurchase) {
+            $this->refuseComplete($project);
             $spool = $this->currentSpool($spool);
 
             if ($quantity > $spool->left()) {
-                throw new NotEnoughStock("Only {$spool->formattedLeft()} is left in this {$this->container()}.");
+                throw NotEnoughStock::onlyAvailable($spool->left(), $this->unit);
             }
 
-            $this->takeOffSpool($spool, $quantity, $type, $reason, $batch, $project);
+            $this->takeOffSpool($spool, $quantity, $type, $reason, $batch, $project, $costPurchase);
         });
     }
 
     /**
      * What was bought goes first, and what was found after that. All of it costs as much as the
-     * most expensive spool of this supply that has some left, whichever spool it came from.
+     * most expensive spool of this supply that has some left, whichever spool it came from, unless
+     * another purchase was chosen for that.
      */
-    private function takeOffSpool(Spool $spool, float $quantity, StockChangeType $type, ?string $reason, string $batch, ?Project $project = null): void
+    private function takeOffSpool(Spool $spool, float $quantity, StockChangeType $type, ?string $reason, string $batch, ?Project $project = null, ?Purchase $costPurchase = null): void
     {
-        $costPurchase = $this->mostExpensivePurchaseLeft();
+        $costPurchase ??= $this->mostExpensivePurchaseLeft();
         $bought = min($quantity, $this->leftOfPurchase($spool));
         $found = round($quantity - $bought, 3);
 
@@ -244,22 +251,27 @@ trait HasSpools
 
             $entry->update(['quantity' => $purchase->containerSize()]);
 
-            // Moves took everything on the spool along, so they change with it. Of each two, the first is where it came from.
-            foreach ($spool->stockChanges()->where('type', StockChangeType::Move)->orderBy('id')->get()->groupBy('batch') as $move) {
-                $move->first()->decrement('quantity', $difference);
-                $move->last()->increment('quantity', $difference);
-            }
+            $this->changeMoves($spool->stockChanges()->where('type', StockChangeType::Move)->orderBy('id')->get(), $difference);
         }
 
         $this->addSpools($purchase, max(0, $count - $spools->count()), $spools->first()?->location_id);
     }
 
-    /** Only the last change of a spool can be taken back, because later ones were based on it. */
+    /**
+     * Only the last change of a spool can be taken back, because later ones were based on it. What was used for
+     * a project can also be taken back after it was used again or moved, because that doesn't say how much was left.
+     */
     private function undoSpoolChange(StockChange $change): void
     {
         $changes = $change->spool->stockChanges()->where('batch', $change->batch)->orderBy('id')->get();
+        $later = $change->spool->stockChanges()->where('id', '>', $changes->max('id'))->orderBy('id')->get();
 
-        if ($change->spool->stockChanges()->where('id', '>', $changes->max('id'))->exists()) {
+        if ($change->type === StockChangeType::Used && $change->project_id !== null) {
+            $laterMoves = $later->where('type', StockChangeType::Move);
+            $later = $later->whereNotIn('type', [StockChangeType::Used, StockChangeType::Move]);
+        }
+
+        if ($later->isNotEmpty()) {
             throw new NotEnoughStock("This {$this->container()} was used, counted or moved after that. Undo the later changes first.");
         }
 
@@ -269,6 +281,21 @@ trait HasSpools
         }
 
         $changes->each->delete();
+        $this->changeMoves($laterMoves ?? collect(), -$changes->sum('quantity'));
+    }
+
+    /**
+     * Moves took everything on the spool along, so they change when there was more on it before.
+     *
+     * @param  Collection<int, StockChange>  $moves  In the order they were made.
+     */
+    private function changeMoves(Collection $moves, float $difference): void
+    {
+        // Of each two, the first is where it came from.
+        foreach ($moves->groupBy('batch') as $move) {
+            $move->first()->decrement('quantity', $difference);
+            $move->last()->increment('quantity', $difference);
+        }
     }
 
     /** Its locations are where its spools are, so nobody has to choose them. When nothing is left, it is the usual one. */

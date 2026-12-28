@@ -3,10 +3,14 @@
 namespace App\Filament\Stock;
 
 use App\Enums\StockChangeType;
+use App\Enums\Unit;
 use App\Exceptions\NotEnoughStock;
+use App\Exceptions\ProjectIsComplete;
 use App\Filament\Locations\LocationField;
 use App\Filament\NumberField;
+use App\Filament\Projects\ProjectSelect;
 use App\Filament\ReusableTextSelect;
+use App\Models\Project;
 use App\Models\StockChange;
 use App\Models\Supply;
 use Closure;
@@ -17,6 +21,7 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Js;
 use Livewire\Component;
 
@@ -33,7 +38,7 @@ class StockActions
     public const COUNT_INSTEAD = 'count-stock-instead';
 
     /** How a dropdown says "no location", because an empty choice means that nothing was chosen. */
-    private const NO_LOCATION = 'none';
+    public const NO_LOCATION = 'none';
 
     public static function count(): Action
     {
@@ -66,6 +71,29 @@ class StockActions
             });
     }
 
+    /** The same as on the page of a project, but from the supply. */
+    public static function use(): Action
+    {
+        return self::make('use', 'Use', Heroicon::OutlinedScissors)
+            ->schema(fn (Component $livewire, mixed $record) => [
+                self::location($livewire, $record),
+                self::quantity(self::supply($livewire, $record))->rule('gt:0'),
+                ProjectSelect::make()->required(),
+                CostSelect::make(fn () => self::supply($livewire, $record)),
+            ])
+            ->action(function (Action $action, Component $livewire, mixed $record, array $data) {
+                $supply = self::supply($livewire, $record);
+
+                self::attempt($action, fn () => $supply->useStock(
+                    (float) $data['quantity'],
+                    self::locationId($data['location']),
+                    Project::query()->findOrFail($data['project_id']),
+                    $supply->purchases()->find($data['cost_purchase_id'] ?? null),
+                ), self::countInstead($data['location']));
+                self::done($livewire, 'Use saved');
+            });
+    }
+
     public static function shrink(): Action
     {
         return self::make('shrink', 'Shrink', Heroicon::OutlinedMinusCircle)
@@ -77,7 +105,7 @@ class StockActions
             ])
             ->action(function (Action $action, Component $livewire, mixed $record, array $data) {
                 self::attempt($action, fn () => self::supply($livewire, $record)
-                    ->shrink((float) $data['quantity'], self::locationId($data['location']), $data['reason'] ?? null), countInstead: $data['location']);
+                    ->shrink((float) $data['quantity'], self::locationId($data['location']), $data['reason'] ?? null), self::countInstead($data['location']));
                 self::done($livewire, 'Shrink saved');
             });
     }
@@ -97,7 +125,7 @@ class StockActions
             ])
             ->action(function (Action $action, Component $livewire, mixed $record, array $data) {
                 self::attempt($action, fn () => self::supply($livewire, $record)
-                    ->moveStock((float) $data['quantity'], self::locationId($data['location']), self::locationId($data['to'])), countInstead: $data['location']);
+                    ->moveStock((float) $data['quantity'], self::locationId($data['location']), self::locationId($data['to'])), self::countInstead($data['location']));
                 self::done($livewire, 'Stock moved');
             });
     }
@@ -108,10 +136,10 @@ class StockActions
      * @template T
      *
      * @param  Closure(): T  $change
-     * @param  int|string|null  $countInstead  The chosen location, to offer a count of it.
+     * @param  ?Action  $instead  A button to correct the stock with, such as Count.
      * @return T
      */
-    public static function attempt(Action $action, Closure $change, int|string|null $countInstead = null): mixed
+    public static function attempt(Action $action, Closure $change, ?Action $instead = null): mixed
     {
         try {
             return $change();
@@ -119,17 +147,23 @@ class StockActions
             Notification::make()
                 ->danger()
                 ->title('Not saved')
-                ->body($exception->getMessage().($countInstead === null ? '' : ' If there is more, count it first.'))
-                ->actions($countInstead === null ? [] : [
-                    Action::make('count')
-                        ->button()
-                        ->dispatch(self::COUNT_INSTEAD, ['location' => (string) $countInstead])
-                        ->close(),
-                ])
+                ->body($exception->getMessage())
+                ->actions($instead === null ? [] : [$instead])
                 ->send();
-
-            $action->halt();
+        } catch (ProjectIsComplete $exception) {
+            Notification::make()->danger()->title('Not saved')->body($exception->getMessage())->send();
         }
+
+        $action->halt();
+    }
+
+    /** @param  int|string  $location  The chosen location, to offer a count of it. */
+    private static function countInstead(int|string $location): Action
+    {
+        return Action::make('count')
+            ->button()
+            ->dispatch(self::COUNT_INSTEAD, ['location' => (string) $location])
+            ->close();
     }
 
     private static function make(string $name, string $label, Heroicon $icon): Action
@@ -147,9 +181,7 @@ class StockActions
     {
         $supply = self::supply($livewire, $record);
 
-        $options = collect($supply->stockList())->mapWithKeys(fn (array $stock) => [
-            $stock['location']?->id ?? self::NO_LOCATION => ($stock['location']?->fullNameWithPosition() ?? 'No location').': '.$supply->unit->format($stock['quantity']),
-        ]);
+        $options = self::locationOptions($supply);
 
         return Select::make('location')
             ->options($options->all())
@@ -162,10 +194,21 @@ class StockActions
             ->required();
     }
 
-    private static function quantity(Supply $supply): TextInput
+    /** @return Collection<int|string, string> The locations of a supply, with how much is in each. */
+    public static function locationOptions(Supply $supply): Collection
     {
-        return NumberField::make('quantity', decimals: fn () => $supply->unit->isWhole() ? 0 : 3)
-            ->suffix($supply->unit->symbol())
+        return collect($supply->stockList())->mapWithKeys(fn (array $stock) => [
+            $stock['location']?->id ?? self::NO_LOCATION => ($stock['location']?->fullNameWithPosition() ?? 'No location').': '.$supply->unit->format($stock['quantity']),
+        ]);
+    }
+
+    /** @param  Supply|Closure  $supply  A function when the supply is only known once it is chosen in the form. */
+    public static function quantity(Supply|Closure $supply): TextInput
+    {
+        $unit = fn (TextInput $component): ?Unit => ($supply instanceof Closure ? $component->evaluate($supply) : $supply)?->unit;
+
+        return NumberField::make('quantity', decimals: fn (TextInput $component) => $unit($component)?->isWhole() ? 0 : 3)
+            ->suffix(fn (TextInput $component) => $unit($component)?->symbol())
             ->autofocus()
             ->required();
     }
@@ -196,7 +239,8 @@ class StockActions
         return $record instanceof Supply ? $record : $livewire->getOwnerRecord();
     }
 
-    private static function locationId(int|string $choice): ?int
+    /** The other way around: what a choice in locationOptions stands for. */
+    public static function locationId(int|string $choice): ?int
     {
         return $choice === self::NO_LOCATION ? null : (int) $choice;
     }

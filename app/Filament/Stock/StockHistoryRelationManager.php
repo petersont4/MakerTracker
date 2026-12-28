@@ -56,8 +56,7 @@ class StockHistoryRelationManager extends RelationManager
                     ->placeholder(fn (StockChange $record) => $record->canHaveCost() ? 'Unknown' : null),
                 TextColumn::make('project.name')
                     ->url(fn (StockChange $record) => $record->project_id === null ? null : ProjectResource::getUrl('edit', ['record' => $record->project_id]))
-                    ->wrap()
-                    ->visible(fn () => $this->supply()->hasSpools()),
+                    ->wrap(),
                 TextColumn::make('reason')
                     ->wrap(),
                 TextColumn::make('user.name')

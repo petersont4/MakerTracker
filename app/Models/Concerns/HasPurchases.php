@@ -66,8 +66,7 @@ trait HasPurchases
     {
         return match (true) {
             $this->purchasePackage() !== null => 'per '.$this->purchasePackage(),
-            $this->purchaseUnit()->isWhole() => 'each',
-            default => 'per '.$this->purchaseUnit()->singular(),
+            default => $this->purchaseUnit()->per(),
         };
     }
 }

@@ -47,6 +47,7 @@ class SampleDataSeeder extends Seeder
         $this->supplies();
         $this->filament();
         $this->orders();
+        $this->projectSupplies();
     }
 
     /** Nobody can log in with these: their passwords are random. */
@@ -342,24 +343,51 @@ class SampleDataSeeder extends Seeder
 
     private function projects(): void
     {
-        // The projects of each customer, with their status. The ones without a customer are for the makerspace itself.
+        // The projects of each customer. The ones without a customer are for the makerspace itself.
         $samples = [
-            'Riley Sample' => ['Desk lamp with dimmer' => 'In progress', 'Replacement drawer handles' => 'Complete'],
-            'Morgan Sample' => ['Plant watering controller' => 'Planned'],
-            'Sample Coffee Shop' => ['Counter sign with lights' => 'On hold'],
-            '' => ['Filament dry box' => 'In progress', 'Drawer labels' => 'Complete'],
+            'Riley Sample' => ['Desk lamp with dimmer', 'Replacement drawer handles'],
+            'Morgan Sample' => ['Plant watering controller'],
+            'Sample Coffee Shop' => ['Counter sign with lights'],
+            '' => ['Filament dry box', 'Drawer labels'],
         ];
 
         foreach ($samples as $name => $projects) {
             $customer = $name === '' ? null : Customer::factory()->create(['name' => $name]);
 
-            foreach ($projects as $project => $status) {
-                Project::factory()->for(ProjectStatus::query()->where('name', $status)->sole(), 'status')->create([
+            foreach ($projects as $project) {
+                Project::factory()->for(ProjectStatus::query()->where('name', 'In progress')->sole(), 'status')->create([
                     'name' => $project,
                     'customer_id' => $customer?->id,
                     'notes' => $project === 'Counter sign with lights' ? 'Waiting for the logo.' : null,
                 ]);
             }
+        }
+    }
+
+    /** What the projects used, besides the filament, wire and resin that they used already. Then some are complete. */
+    private function projectSupplies(): void
+    {
+        $supply = fn (string $name): Supply => Supply::query()->where('name', $name)->sole();
+        $project = fn (string $name): Project => Project::query()->where('name', $name)->sole();
+        $boards = $this->places(['Drawer wall > ESP32'])->sole()->id;
+
+        $lamp = $project('Desk lamp with dimmer');
+        $supply('ESP32 development board')->useStock(1, $boards, $lamp);
+        $resistors = $supply('Resistor 10k ohm');
+        $resistors->useStock(4, $resistors->onlyLocationId(), $lamp, reason: 'Dimmer');
+
+        // This one costs as much as the cheaper boards, and the cost of the nuts isn't known.
+        $dryBox = $project('Filament dry box');
+        $board = $supply('ESP32 development board');
+        $board->useStock(1, $boards, $dryBox, $board->purchases()->where('package_cost', 6.50)->sole());
+        $supply('M2 nut')->useStock(8, $this->places(['Drawer wall > M2 > M2 Nut'])->sole()->id, $dryBox);
+
+        $lamp->tools()->attach(Tool::query()->whereIn('name', ['Soldering iron', 'Flush cutters'])->pluck('id'));
+        $dryBox->tools()->attach(Tool::query()->whereIn('name', ['Soldering iron', 'Digital calipers'])->pluck('id'));
+        $project('Replacement drawer handles')->tools()->attach(Tool::query()->where('name', 'Resin 3D printer')->sole()->id);
+
+        foreach (['Replacement drawer handles' => 'Complete', 'Drawer labels' => 'Complete', 'Plant watering controller' => 'Planned', 'Counter sign with lights' => 'On hold'] as $name => $status) {
+            $project($name)->update(['project_status_id' => ProjectStatus::query()->where('name', $status)->sole()->id]);
         }
     }
 
