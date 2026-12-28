@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\StockChangeType;
 use App\Enums\Unit;
+use App\Exceptions\NotEnoughStock;
 use App\Exceptions\ProjectIsComplete;
 use App\Filament\Resources\Projects\Pages\EditProject;
 use App\Filament\Resources\Projects\Pages\ListProjects;
@@ -187,6 +188,15 @@ class ProjectSuppliesTest extends TestCase
         $this->add($supply, ['quantity' => 2]);
         $this->tab()->callAction(TestAction::make('edit')->table($this->use()), ['quantity' => 4])->assertNotified('Not saved');
         $this->assertSame([2.0, 1.0], [$this->use()->batchQuantity(), $supply->fresh()->totalStock()]);
+    }
+
+    public function test_the_message_says_how_much_is_available(): void
+    {
+        $messages = [[2.0, Unit::Pieces, 'Only 2 available.'], [1.0, Unit::Pieces, 'Only 1 available.'], [0.0, Unit::Pieces, 'None available.'], [25.0, Unit::Grams, 'Only 25 g available.'], [0.0, Unit::Feet, 'None available.']];
+
+        foreach ($messages as [$quantity, $unit, $message]) {
+            $this->assertSame($message, NotEnoughStock::onlyAvailable($quantity, $unit)->getMessage());
+        }
     }
 
     public function test_an_edit_or_removal_puts_the_difference_back(): void

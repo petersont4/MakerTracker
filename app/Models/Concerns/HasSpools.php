@@ -163,7 +163,7 @@ trait HasSpools
             $spool = $this->currentSpool($spool);
 
             if ($quantity > $spool->left()) {
-                throw new NotEnoughStock("Only {$spool->formattedLeft()} left in this {$this->container()}.");
+                throw NotEnoughStock::onlyAvailable($spool->left(), $this->unit);
             }
 
             $this->takeOffSpool($spool, $quantity, $type, $reason, $batch, $project, $costPurchase);
