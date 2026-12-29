@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
 /** Something that is being made, for a customer or, without one, for yourself. */
-#[Fillable(['name', 'customer_id', 'project_status_id', 'notes', 'photos'])]
+#[Fillable(['name', 'customer_id', 'project_status_id', 'notes', 'photos', 'labor_rate'])]
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
@@ -23,7 +23,7 @@ class Project extends Model
     public const PHOTO_DISK = 'local';
 
     /** What cost() needs. Load these along with a list of projects. */
-    public const COST_RELATIONS = ['stockChanges.purchase.supply.purchases', 'stockChanges.costPurchase.supply.purchases'];
+    public const COST_RELATIONS = ['stockChanges.purchase.supply.purchases', 'stockChanges.costPurchase.supply.purchases', 'timeEntries.printer'];
 
     public const PHOTO_FOLDER = 'project-photos';
 
@@ -37,11 +37,15 @@ class Project extends Model
     {
         return [
             'photos' => 'array',
+            'labor_rate' => 'float',
         ];
     }
 
     protected static function booted(): void
     {
+        // Kept on the project, so that a new rate in the settings is only for new projects.
+        static::creating(fn (self $project) => $project->labor_rate ??= SiteSetting::current()->labor_rate);
+
         static::deleted(fn (self $project) => Storage::disk(self::PHOTO_DISK)->delete($project->photos ?? []));
 
         // The database deletes what it needed along with it, so what was set aside is free then.
@@ -114,10 +118,39 @@ class Project extends Model
         return $this->belongsToMany(Tool::class);
     }
 
-    /** What the supplies cost so far. Those without a known cost count as nothing. */
+    /**
+     * All hours, of labor and of printers.
+     *
+     * @return HasMany<TimeEntry, $this>
+     */
+    public function timeEntries(): HasMany
+    {
+        return $this->hasMany(TimeEntry::class)->chaperone('project');
+    }
+
+    /** @return HasMany<TimeEntry, $this> */
+    public function labor(): HasMany
+    {
+        return $this->timeEntries()->whereNull('tool_id');
+    }
+
+    /** @return HasMany<TimeEntry, $this> */
+    public function printerHours(): HasMany
+    {
+        return $this->timeEntries()->whereNotNull('tool_id');
+    }
+
+    /** What an hour of labor costs. A project without its own rate has the one in the settings. */
+    public function laborRate(): ?float
+    {
+        return $this->labor_rate ?? SiteSetting::current()->labor_rate;
+    }
+
+    /** What the supplies, labor and printer hours cost so far. Those without a known cost count as nothing. */
     public function cost(): float
     {
-        return $this->stockChanges->sum(fn (StockChange $change) => $change->cost() ?? 0);
+        return $this->stockChanges->sum(fn (StockChange $change) => $change->cost() ?? 0)
+            + $this->timeEntries->sum(fn (TimeEntry $entry) => $entry->cost() ?? 0);
     }
 
     public function isComplete(): bool

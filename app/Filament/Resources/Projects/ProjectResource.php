@@ -65,6 +65,8 @@ class ProjectResource extends Resource
             SuppliesRelationManager::class,
             NeededRelationManager::class,
             ToolsRelationManager::class,
+            LaborRelationManager::class,
+            PrinterHoursRelationManager::class,
         ];
     }
 

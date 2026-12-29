@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\SiteSetting;
 use App\Models\Spool;
 use App\Models\Supply;
+use App\Models\TimeEntry;
 use App\Models\Tool;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -31,10 +32,11 @@ class SampleDataTest extends TestCase
         foreach (range(1, 2) as $time) {
             $this->artisan('app:reset-sample-data', ['--force' => true])->assertSuccessful();
 
-            $this->assertSame(0, SiteSetting::count());
+            $this->assertSame(25.0, SiteSetting::sole()->labor_rate);
             $this->assertSame($user->password, User::query()->where('username', 'pat')->sole()->password);
             $this->assertSame(4, User::count());
-            $this->assertSame(6, Tool::count());
+            $this->assertSame(7, Tool::count());
+            $this->assertSame(8, TimeEntry::count());
             $this->assertSame([4, 3, 1], [Order::count(), Order::query()->open()->count(), Order::query()->late()->count()]);
             $this->assertSame(12, Supply::count());
             $this->assertSame([12, 11], [Spool::count(), Spool::query()->notEmpty()->count()]);

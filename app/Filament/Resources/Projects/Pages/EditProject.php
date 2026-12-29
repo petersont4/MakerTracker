@@ -25,11 +25,18 @@ class EditProject extends EditRecord
     {
         return [
             DeleteAction::make()
-                ->disabled(fn (Project $record) => $record->stockChanges()->exists())
-                ->tooltip(fn (Project $record) => $record->stockChanges()->exists()
-                    ? 'Supplies were used for this project. Remove those first.'
-                    : null)
+                ->disabled(fn (Project $record) => $this->whyKept($record) !== null)
+                ->tooltip(fn (Project $record) => $this->whyKept($record))
                 ->modalDescription('This also deletes its photos. You can\'t undo this.'),
         ];
+    }
+
+    private function whyKept(Project $project): ?string
+    {
+        return match (true) {
+            $project->stockChanges()->exists() => 'Supplies were used for this project. Remove those first.',
+            $project->timeEntries()->exists() => 'Hours were added to this project. Remove those first.',
+            default => null,
+        };
     }
 }

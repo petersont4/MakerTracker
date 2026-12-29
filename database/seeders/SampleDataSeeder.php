@@ -13,9 +13,11 @@ use App\Models\PackageType;
 use App\Models\Project;
 use App\Models\ProjectStatus;
 use App\Models\Purchase;
+use App\Models\SiteSetting;
 use App\Models\Spool;
 use App\Models\Supply;
 use App\Models\SupplyCategory;
+use App\Models\TimeEntry;
 use App\Models\Tool;
 use App\Models\User;
 use App\Support\Environment;
@@ -38,6 +40,8 @@ class SampleDataSeeder extends Seeder
         }
 
         $this->accounts();
+        // New projects start with this labor rate.
+        SiteSetting::current()->fill(['labor_rate' => 25])->save();
         $this->projects();
         // The places come first, because the tools and supplies are kept in them.
         $this->wallBoards();
@@ -48,6 +52,8 @@ class SampleDataSeeder extends Seeder
         $this->filament();
         $this->orders();
         $this->projectSupplies();
+        $this->projectHours();
+        $this->completeProjects();
         $this->neededSupplies();
     }
 
@@ -151,10 +157,13 @@ class SampleDataSeeder extends Seeder
             'Digital calipers' => [[1, 24.50, 'Sample Hardware', 230]],
             'Flush cutters' => [[2, 5.99, 'Sample Electronics', 410], [1, 6.49, 'Sample Hardware', 35]],
             'Resin 3D printer' => [[1, 289.00, 'Sample Printing', 150]],
+            'Filament 3D printer' => [[1, 399.00, 'Sample Printing', 200]],
             'Bench vise' => [[1, null, null, null]],
         ];
 
-        // The printer and the vise are on the workbench, which isn't a place yet.
+        $printers = ['Resin 3D printer' => 1.50, 'Filament 3D printer' => 0.75];
+
+        // The printers and the vise are on the workbench, which isn't a place yet.
         $places = [
             'Soldering iron' => ['Tool board > Soldering Iron'],
             'Digital calipers' => ['Tool board > Calipers'],
@@ -164,6 +173,8 @@ class SampleDataSeeder extends Seeder
         foreach ($samples as $name => $purchases) {
             $tool = Tool::factory()->create([
                 'name' => $name,
+                'is_printer' => isset($printers[$name]),
+                'hourly_rate' => $printers[$name] ?? null,
                 'notes' => $name === 'Bench vise' ? 'Came with the workbench, so the purchase details are not known.' : null,
             ]);
 
@@ -365,7 +376,7 @@ class SampleDataSeeder extends Seeder
         }
     }
 
-    /** What the projects used, besides the filament, wire and resin that they used already. Then some are complete. */
+    /** What the projects used, besides the filament, wire and resin that they used already. */
     private function projectSupplies(): void
     {
         $supply = fn (string $name): Supply => Supply::query()->where('name', $name)->sole();
@@ -386,6 +397,37 @@ class SampleDataSeeder extends Seeder
         $lamp->tools()->attach(Tool::query()->whereIn('name', ['Soldering iron', 'Flush cutters'])->pluck('id'));
         $dryBox->tools()->attach(Tool::query()->whereIn('name', ['Soldering iron', 'Digital calipers'])->pluck('id'));
         $project('Replacement drawer handles')->tools()->attach(Tool::query()->where('name', 'Resin 3D printer')->sole()->id);
+    }
+
+    /** Labor, and how long the printers ran: the project, printer, hours, minutes and what it was for. */
+    private function projectHours(): void
+    {
+        $samples = [
+            ['Desk lamp with dimmer', null, 2, 30, 'Wiring'],
+            ['Desk lamp with dimmer', null, 0, 45, 'Assembly'],
+            ['Desk lamp with dimmer', 'Filament 3D printer', 11, 20, 'Lamp shade'],
+            ['Filament dry box', 'Filament 3D printer', 21, 5, 'Sides'],
+            ['Counter sign with lights', null, 1, 0, 'Design'],
+            ['Counter sign with lights', 'Filament 3D printer', 23, 40, 'Letters'],
+            ['Replacement drawer handles', null, 1, 15, 'Sanding'],
+            ['Replacement drawer handles', 'Resin 3D printer', 6, 10, null],
+        ];
+
+        foreach ($samples as $index => [$project, $printer, $hours, $minutes, $note]) {
+            $factory = TimeEntry::factory()->for(Project::query()->where('name', $project)->sole());
+
+            if ($printer !== null) {
+                $factory = $factory->forPrinter(Tool::query()->where('name', $printer)->sole());
+            }
+
+            $factory->create(['minutes' => $hours * 60 + $minutes, 'worked_on' => today()->subDays(10 - $index), 'note' => $note]);
+        }
+    }
+
+    /** The last step for these, because nothing can be added to a complete project. */
+    private function completeProjects(): void
+    {
+        $project = fn (string $name): Project => Project::query()->where('name', $name)->sole();
 
         foreach (['Replacement drawer handles' => 'Complete', 'Drawer labels' => 'Complete', 'Plant watering controller' => 'Planned', 'Counter sign with lights' => 'On hold'] as $name => $status) {
             $project($name)->update(['project_status_id' => ProjectStatus::query()->where('name', $status)->sole()->id]);
