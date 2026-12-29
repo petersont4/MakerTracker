@@ -464,7 +464,8 @@ class ClaudeTest extends TestCase
         $supply = Supply::factory()->create(['name' => 'Hex nut M3', 'minimum_stock' => 5]);
         $supply->locations()->attach($bin);
         Supply::factory()->create(['name' => 'Hex bolt']);
-        Tool::factory()->create(['name' => 'Hex key'])->locations()->attach($bin);
+        $tool = Tool::factory()->create(['name' => 'Hex key']);
+        $tool->locations()->attach($bin);
         Customer::factory()->create(['name' => 'Alex']);
         Project::factory()->create(['name' => 'Desk']);
         $this->completeProject();
@@ -474,7 +475,7 @@ class ClaudeTest extends TestCase
         $this->assertSame(1, $this->ask(Lookups\ListSupplies::class, ['only_low' => true])['total']);
         $this->assertSame(0, $this->ask(Lookups\ListSupplies::class, ['only_on_order' => true])['total']);
         $this->assertSame(1, $this->ask(Lookups\ListTools::class, ['search' => 'key'])['total']);
-        $this->assertSame(1, $this->ask(Lookups\ShowTool::class, ['id' => Tool::query()->value('id')])['id']);
+        $this->assertSame($tool->id, $this->ask(Lookups\ShowTool::class, ['id' => $tool->id])['id']);
         $this->assertSame(1, $this->ask(Lookups\ListCustomers::class, ['search' => 'alex'])['total']);
         $this->assertSame(1, $this->ask(Lookups\ListProjects::class, ['only_open' => true])['total']);
         $this->assertRefused('Look it up first', Lookups\ShowSupply::class, ['id' => 999]);
