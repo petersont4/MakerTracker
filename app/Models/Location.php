@@ -118,10 +118,26 @@ class Location extends Model
         return $this->ancestors()->reverse()->push($this)->map->label()->implode(' > ');
     }
 
-    /** Such as "Row 1, Column 4", or null when it isn't on a grid. */
+    /** Such as "Row 1, Column 4", or null when it isn't on a grid, or nobody filled that in yet. */
     public function position(): ?string
     {
-        return $this->type->isOnGrid() ? "Row {$this->row}, Column {$this->column}" : null;
+        return $this->isPlaced() ? "Row {$this->row}, Column {$this->column}" : null;
+    }
+
+    /** Whether it has a place on a grid. An imported drawer or compartment doesn't, until its row and column are filled in. */
+    public function isPlaced(): bool
+    {
+        return $this->type->isOnGrid() && $this->row !== null && $this->column !== null;
+    }
+
+    /**
+     * What is inside it without a place on its grid.
+     *
+     * @return Collection<int, self>
+     */
+    public function childrenWithoutPosition(): Collection
+    {
+        return $this->sortedChildren()->filter(fn (self $child) => $child->type->isOnGrid() && ! $child->isPlaced())->values();
     }
 
     /**
@@ -143,7 +159,7 @@ class Location extends Model
     /** The full name with the position, to tell drawers with the same label apart. */
     public function fullNameWithPosition(): string
     {
-        return $this->fullName().($this->name !== null && $this->type->isOnGrid() ? " ({$this->position()})" : '');
+        return $this->fullName().($this->name !== null && $this->isPlaced() ? " ({$this->position()})" : '');
     }
 
     /** How many tools and supplies are stored in it, and in everything inside it. */
@@ -203,7 +219,8 @@ class Location extends Model
     /** Whether a rectangle of grid spaces covers any of the spaces this one is on. */
     public function covers(int $row, int $column, int $width, int $height): bool
     {
-        return $row < $this->row + $this->height
+        return $this->isPlaced()
+            && $row < $this->row + $this->height
             && $this->row < $row + $height
             && $column < $this->column + $this->width
             && $this->column < $column + $width;
