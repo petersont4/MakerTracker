@@ -146,12 +146,12 @@ class LocationForm
             ->label('Parent location')
             ->visible(fn (Get $get, string $operation) => $operation === 'edit' && self::typeFrom($get('type'))->parent() !== null)
             ->columnSpanFull()
-            ->options(fn (Get $get) => Location::query()
+            ->options(fn (Get $get, ?Location $record) => Location::query()
                 ->with('parent.parent')
                 ->where('type', self::typeFrom($get('type'))->parent())
                 ->get()
                 // A compartment only fits in a drawer that has compartments.
-                ->filter(fn (Location $location) => $location->hasGrid() || ! $location->type->canHaveGrid())
+                ->filter(fn (Location $location) => $location->hasGrid() || ! $location->type->canHaveGrid() || $location->id === $record?->parent_id)
                 ->mapWithKeys(fn (Location $location) => [$location->id => $location->fullName()])
                 ->sort(SORT_NATURAL | SORT_FLAG_CASE))
             ->searchable()
@@ -222,11 +222,13 @@ class LocationForm
     private static function position(): Fieldset
     {
         return Fieldset::make('Position and size')
-            ->visible(fn (Get $get) => self::typeFrom($get('type'))->isOnGrid())
+            // There is nothing to place it on when it was imported and the board or drawer has no size yet.
+            ->visible(fn (Get $get) => self::typeFrom($get('type'))->isOnGrid() && (self::parent($get)?->hasGrid() ?? true))
             ->columnSpanFull()
             ->columns(['default' => 2, 'lg' => 4])
             ->schema([
                 self::number('row')
+                    ->required(self::needsPosition(...))
                     ->rule(fn (Get $get, ?Location $record) => function (string $attribute, mixed $value, Closure $fail) use ($get, $record) {
                         $inTheWay = self::inTheWay($get, $record);
 
@@ -234,7 +236,8 @@ class LocationForm
                             $fail("\"{$inTheWay->label()}\" is in the way. It starts at {$inTheWay->position()}, and is {$inTheWay->width} wide and {$inTheWay->height} high.");
                         }
                     }),
-                self::number('column'),
+                self::number('column')
+                    ->required(self::needsPosition(...)),
                 self::number('width')
                     ->default(1)
                     ->rule(fn (Get $get) => self::fits($get, 'column', 'grid_columns', 'columns')),
@@ -244,6 +247,12 @@ class LocationForm
                 Html::make('Row and column are where its top left corner is, counted from the top left. Width and height are in spaces.')
                     ->columnSpanFull(),
             ]);
+    }
+
+    /** Something that was imported can be changed without giving it a position, but not with half of one. */
+    private static function needsPosition(Get $get, ?Location $record): bool
+    {
+        return $record === null || $record->isPlaced() || filled($get('row')) || filled($get('column'));
     }
 
     private static function boardSize(): Fieldset
@@ -312,6 +321,10 @@ class LocationForm
 
     private static function inTheWay(Get $get, ?Location $record): ?Location
     {
+        if (blank($get('row')) || blank($get('column'))) {
+            return null;
+        }
+
         $rectangle = array_map(fn (string $field) => (int) $get($field), ['row', 'column', 'width', 'height']);
 
         return self::parent($get)?->sortedChildren()->first(

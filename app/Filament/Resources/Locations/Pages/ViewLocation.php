@@ -39,11 +39,13 @@ class ViewLocation extends ViewRecord
             $facts[] = $location->position();
         }
 
-        if ($location->type->isOnGrid() && $location->type !== LocationType::Compartment) {
+        if ($location->type->isOnGrid() && ! $location->isPlaced()) {
+            $facts[] = 'No position';
+        } elseif ($location->type->isOnGrid() && $location->type !== LocationType::Compartment) {
             $facts[] = "{$location->width} wide, {$location->height} high";
         }
 
-        if ($location->type === LocationType::Board) {
+        if ($location->type === LocationType::Board && $location->hasGrid()) {
             $facts[] = "{$location->grid_columns} columns, {$location->grid_rows} rows";
         }
 

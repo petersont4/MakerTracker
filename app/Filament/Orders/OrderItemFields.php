@@ -55,10 +55,24 @@ class OrderItemFields
         $item = self::find($data['item'] ?? null);
 
         return Arr::except($data, ['item', 'needed']) + ($item === null ? [] : [
-            'supply_id' => $item instanceof Supply ? $item->id : null,
-            'tool_id' => $item instanceof Tool ? $item->id : null,
+            ...self::ids($item),
             'package_size' => 1,
         ]);
+    }
+
+    /** @return array{supply_id: ?int, tool_id: ?int} What an OrderItem holds about its item. */
+    public static function ids(Tool|Supply $item): array
+    {
+        return [
+            'supply_id' => $item instanceof Supply ? $item->id : null,
+            'tool_id' => $item instanceof Tool ? $item->id : null,
+        ];
+    }
+
+    /** @return list<int> The ids of the NeededSupply records of projects that have it on their order list. */
+    public static function projectsThatNeed(Tool|Supply $item): array
+    {
+        return self::neededOptions($item, null)->keys()->all();
     }
 
     /** The value of a tool or supply in the dropdown. */
@@ -113,12 +127,7 @@ class OrderItemFields
 
     private static function item(): Select
     {
-        return Select::make('item')
-            ->options(fn () => array_filter([
-                'Supplies' => self::names(Supply::class),
-                'Tools' => self::names(Tool::class),
-            ]))
-            ->searchable()
+        return self::itemSelect()
             ->required()
             ->live()
             // What is in one package is usually the same as the last time.
@@ -127,7 +136,18 @@ class OrderItemFields
                 $set('package_size', $item === null ? null : self::usualSize($item));
                 $set('needed', self::neededOptions($item, null)->keys()->map(strval(...))->all());
             })
-            ->disabled(fn (mixed $record) => $record instanceof OrderItem && $record->isHandled())
+            ->disabled(fn (mixed $record) => $record instanceof OrderItem && $record->isHandled());
+    }
+
+    /** All supplies and tools, with a button to add one. */
+    public static function itemSelect(): Select
+    {
+        return Select::make('item')
+            ->options(fn () => array_filter([
+                'Supplies' => self::names(Supply::class),
+                'Tools' => self::names(Tool::class),
+            ]))
+            ->searchable()
             ->noOptionsMessage('Use the + button to add one.')
             ->noSearchResultsMessage('Not in the list yet. Use the + button to add it.')
             ->createOptionForm(self::newItemFields())

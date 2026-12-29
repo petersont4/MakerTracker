@@ -30,7 +30,12 @@
             <x-slot name="heading">
                 <a href="{{ LocationResource::getUrl('view', ['record' => $board]) }}">{{ $board->label() }}</a>
             </x-slot>
-            <x-grid-map :location="$board" :highlighted="$highlighted" />
+            @if ($board->hasGrid())
+                <x-grid-map :location="$board" :highlighted="$highlighted" />
+            @else
+                <p class="app-note">This board has no size yet. Open it and choose Edit to fill that in.</p>
+            @endif
+            <x-locations-without-position :location="$board" :highlighted="trim($find) === '' ? null : $highlighted" />
         </x-filament::section>
     @empty
         <p class="app-note">There are no wall boards yet. Add one under <a href="{{ LocationResource::getUrl() }}" style="text-decoration: underline">Locations</a>.</p>

@@ -12,7 +12,7 @@
 
     // Number every column and row of a small grid, and every fifth of a large one.
     $numbers = fn (int $count) => array_filter(range(1, $count), fn (int $number) => $count <= 12 || $number === 1 || $number % 5 === 0);
-    $isDimming = $location->children->whereIn('id', $highlighted)->isNotEmpty();
+    $isDimming = $location->children->filter->isPlaced()->whereIn('id', $highlighted)->isNotEmpty();
 @endphp
 
 <div
@@ -57,7 +57,7 @@
                 "
             @endif
         >
-            @foreach ($location->sortedChildren() as $child)
+            @foreach ($location->sortedChildren()->filter->isPlaced() as $child)
                 <a
                     href="{{ LocationResource::getUrl('view', ['record' => $child]) }}"
                     wire:key="spot-{{ $child->id }}"
