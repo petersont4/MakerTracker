@@ -23,7 +23,7 @@ class OrderList
     /** @return Collection<string, array{supply: Supply, needed: ?NeededSupply, quantity: float}> By key. The general list comes first. */
     public static function lines(): Collection
     {
-        $relations = ['stockPerLocation', 'packageType', 'purchases', 'openOrderItems.purchases', 'openOrderItems.neededSupplies'];
+        $relations = ['stockPerLocation', 'packageType', 'purchases', 'purchaseLinks', 'openOrderItems.purchases', 'openOrderItems.neededSupplies'];
 
         $general = Supply::query()->low()->with($relations)->orderBy('name')->get()->toBase()
             ->map(fn (Supply $supply) => ['supply' => $supply, 'needed' => null, 'quantity' => $supply->shortOfMinimum()])

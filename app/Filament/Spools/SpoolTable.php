@@ -2,6 +2,7 @@
 
 namespace App\Filament\Spools;
 
+use App\Filament\Items\ItemImageColumn;
 use App\Filament\Resources\Spools\SpoolResource;
 use App\Models\Spool;
 use App\Support\Money;
@@ -30,6 +31,7 @@ class SpoolTable
             ->defaultSort('id', 'desc')
             ->recordUrl(fn (Spool $record) => SpoolResource::getUrl('view', ['record' => $record]))
             ->columns([
+                ...($showsFilament ? [ItemImageColumn::make(fn (Spool $record) => $record->supply->imageUrl())] : []),
                 TextColumn::make('id')
                     ->label(Str::ucfirst($container))
                     ->formatStateUsing(fn (Spool $record) => $record->number())

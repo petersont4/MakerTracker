@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Projects;
 
+use App\Filament\Items\ItemImageColumn;
 use App\Filament\Locations\LocationColumn;
 use App\Filament\Resources\Tools\ToolResource;
 use App\Models\Project;
@@ -32,6 +33,7 @@ class ToolsRelationManager extends RelationManager
             ->description($isComplete ? SuppliesRelationManager::COMPLETE : null)
             ->defaultSort('name')
             ->columns([
+                ItemImageColumn::make(fn (Tool $record) => $record->imageUrl()),
                 TextColumn::make('name')
                     ->wrap()
                     ->searchable()

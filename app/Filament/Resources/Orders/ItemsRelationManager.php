@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Orders;
 
+use App\Filament\Items\ItemImageColumn;
 use App\Filament\Orders\OrderActions;
 use App\Filament\Orders\OrderItemFields;
 use App\Models\NeededSupply;
@@ -48,6 +49,7 @@ class ItemsRelationManager extends RelationManager
             ->paginated(false)
             ->recordAction(null)
             ->columns([
+                ItemImageColumn::make(fn (OrderItem $record) => $record->item()?->imageUrl()),
                 TextColumn::make('name')
                     ->label('Item')
                     ->state(fn (OrderItem $record) => $record->name())

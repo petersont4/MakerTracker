@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Supplies;
 
+use App\Filament\Items\AttachmentsRelationManager;
 use App\Filament\Purchases\PurchasesRelationManager;
 use App\Filament\Resources\Supplies\Pages\CreateSupply;
 use App\Filament\Resources\Supplies\Pages\EditSupply;
@@ -69,6 +70,7 @@ class SupplyResource extends Resource
             StockRelationManager::class,
             SpoolsRelationManager::class,
             PurchasesRelationManager::class,
+            AttachmentsRelationManager::class,
             StockHistoryRelationManager::class,
         ];
     }

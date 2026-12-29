@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Supplies\Tables;
 
+use App\Filament\Items\ItemFields;
+use App\Filament\Items\ItemImageColumn;
 use App\Filament\Locations\LocationColumn;
 use App\Filament\Orders\OnOrder;
 use App\Filament\Purchases\PurchaseColumns;
@@ -20,11 +22,12 @@ class SuppliesTable
     {
         // No Edit button: a row opens the edit page.
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['locations.parent.parent', 'stockPerLocation', ...OnOrder::RELATIONS])->withSum('stockChanges', 'quantity'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['locations.parent.parent', 'purchaseLinks', 'stockPerLocation', ...OnOrder::RELATIONS])->withSum('stockChanges', 'quantity'))
             ->defaultSort('name')
             ->searchable(['purchases.order_number'])
             ->searchPlaceholder('Name, location, store or order number')
             ->columns([
+                ItemImageColumn::make(fn (Supply $record) => $record->imageUrl()),
                 TextColumn::make('name')
                     ->wrap()
                     ->searchable()
@@ -52,6 +55,7 @@ class SuppliesTable
                 StockActions::count()->iconButton()->tooltip('Count')
                     // Each spool, roll or bottle is counted on the page of the supply.
                     ->hidden(fn (Supply $record) => $record->hasSpools()),
+                ItemFields::openPurchaseLinks(fn (Supply $record) => $record->purchaseLinks),
             ], position: RecordActionsPosition::BeforeColumns)
             ->filters([
                 Filter::make('low')

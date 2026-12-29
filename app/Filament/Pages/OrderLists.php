@@ -2,6 +2,8 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Items\ItemFields;
+use App\Filament\Items\ItemImageColumn;
 use App\Filament\Orders\OrderList;
 use App\Filament\Resources\Projects\ProjectResource;
 use App\Filament\Resources\Supplies\SupplyResource;
@@ -46,6 +48,7 @@ class OrderLists extends Page implements HasTable
             ->searchable()
             ->searchPlaceholder('Supply')
             ->columns([
+                ItemImageColumn::make(fn (array $record) => $record['image']),
                 TextColumn::make('name')
                     ->label('Supply')
                     ->url(fn (array $record) => SupplyResource::getUrl('edit', ['record' => $record['supply_id']]))
@@ -60,6 +63,9 @@ class OrderLists extends Page implements HasTable
                     ->label('Last store')
                     ->placeholder('Unknown')
                     ->visibleFrom('md'),
+            ])
+            ->recordActions([
+                ItemFields::openPurchaseLinks(fn (array $record) => $record['purchase_links']),
             ])
             ->filters([
                 SelectFilter::make('list')
@@ -87,6 +93,8 @@ class OrderLists extends Page implements HasTable
                 'supply_id' => $line['supply']->id,
                 'project_id' => $line['needed']?->project_id,
                 'name' => $line['supply']->name,
+                'image' => $line['supply']->imageUrl(),
+                'purchase_links' => $line['supply']->purchaseLinks,
                 'list' => $line['needed']->project->name ?? OrderList::GENERAL,
                 'quantity' => $line['supply']->unit->format($line['quantity']),
                 'in_stock' => $line['supply']->unit->format($line['supply']->totalStock()),

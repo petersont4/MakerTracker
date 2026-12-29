@@ -11,6 +11,7 @@ use App\Models\Spool;
 use App\Support\Money;
 use BackedEnum;
 use Filament\Infolists\Components\ColorEntry;
+use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -47,6 +48,13 @@ class SpoolResource extends Resource
                 ->columns(['default' => 2, 'lg' => 4])
                 ->columnSpanFull()
                 ->schema([
+                    ImageEntry::make('image')
+                        ->hiddenLabel()
+                        ->state(fn (Spool $record) => $record->supply->imageUrl())
+                        ->imageSize(96)
+                        ->extraImgAttributes(['class' => 'app-item-image'])
+                        ->visible(fn (Spool $record) => $record->supply->image !== null)
+                        ->columnSpanFull(),
                     TextEntry::make('left')
                         ->label('Left')
                         ->state(fn (Spool $record) => $record->left() > 0 ? $record->formattedLeft() : 'Empty')

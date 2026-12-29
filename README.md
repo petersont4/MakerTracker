@@ -39,7 +39,7 @@ The database lives in the `db-data` Docker volume. To back it up:
 docker compose exec db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump --no-tablespaces -u "$MYSQL_USER" "$MYSQL_DATABASE"' > backup.sql
 ```
 
-Photos and the logo are in the `uploads` volume. To back them up:
+Photos, files and the logo are in the `uploads` volume. To back them up:
 
 ```sh
 docker compose exec app tar -C storage/app -cz private > photos.tar.gz
@@ -59,6 +59,13 @@ database, so they are added and changed under **Settings > Locations**, without 
 
 Rows and columns are counted from the top left, in the holes of the board. On Multiboard those are
 25 mm apart.
+
+## Images, files and links
+
+Every tool and supply can have an **Image**, which is its icon in the lists. It is uploaded, or downloaded with
+**Use a URL**, which keeps a copy on the server. **Purchase links** has the page of the item in each store that sells it.
+The **Files and links** tab is for anything else, such as datasheets. A file can be up to 64 MB. A reverse proxy
+in front of the app can have a lower limit of its own.
 
 ## Stock
 
@@ -232,9 +239,10 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 
 | Folder | What is in it |
 | --- | --- |
-| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `Project`, `NeededSupply` (what a project still needs), `ProjectStatus`, `TimeEntry` (labor or printer hours), `ExpectedHours`, `ProjectCharge`, `Payment`, `PaymentMethod`, `Invoice`, `InvoiceLine`, `Customer`, and `Import` and `ImportRow` (an uploaded Excel file) |
+| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `PurchaseLink` (the page of a tool or supply in a store), `Attachment` (a file or link of a tool or supply), `Project`, `NeededSupply` (what a project still needs), `ProjectStatus`, `TimeEntry` (labor or printer hours), `ExpectedHours`, `ProjectCharge`, `Payment`, `PaymentMethod`, `Invoice`, `InvoiceLine`, `Customer`, and `Import` and `ImportRow` (an uploaded Excel file) |
 | `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
+| `app/Filament/Items` | What the tool and supply pages share: the image, the purchase links, and the Files and links tab |
 | `app/Filament/Purchases` | What the tool and supply pages share: the fields, list and columns for purchases |
 | `app/Filament/Stock` | The Stock and Stock history tabs, and the Count, Shrink and Move buttons |
 | `app/Filament/Spools` | The lists of spools, rolls and bottles, their buttons, and the fields of a filament |

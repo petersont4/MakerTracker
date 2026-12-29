@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Auth\EditProfile;
 use App\Filament\Auth\Login;
 use App\Filament\InitialsAvatarProvider;
+use App\Http\Controllers\ItemFileController;
 use App\Models\SiteSetting;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -22,6 +23,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -46,6 +48,10 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::STYLES_AFTER, fn () => view('theme'))
             ->renderHook(PanelsRenderHook::STYLES_AFTER, fn () => view('location-styles'))
             ->renderHook(PanelsRenderHook::FOOTER, fn () => view('footer'))
+            ->authenticatedRoutes(function () {
+                Route::get('/item-images/{file}', [ItemFileController::class, 'image'])->where('file', '\w+\.\w+')->name('item-image');
+                Route::get('/attachments/{attachment}', [ItemFileController::class, 'attachment'])->name('attachment');
+            })
             ->navigationGroups([
                 NavigationGroup::make('Inventory'),
                 NavigationGroup::make('Projects'),

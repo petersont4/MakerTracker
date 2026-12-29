@@ -8,6 +8,7 @@ use App\Filament\ReusableTextSelect;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Purchase;
+use App\Models\PurchaseLink;
 use Closure;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Field;
@@ -46,7 +47,8 @@ class PurchaseFields
     public static function store(): Select
     {
         return ReusableTextSelect::make('store', fn () => Purchase::query()->whereNotNull('store')->distinct()->pluck('store')
-            ->merge(Order::query()->distinct()->pluck('store')), 'store')
+            ->merge(Order::query()->distinct()->pluck('store'))
+            ->merge(PurchaseLink::query()->whereNotNull('store')->distinct()->pluck('store')), 'store')
             ->label('Store');
     }
 
