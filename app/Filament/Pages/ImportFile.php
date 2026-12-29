@@ -87,6 +87,11 @@ class ImportFile extends Page implements HasTable
 
     public function mount(): void
     {
+        // Images of an earlier import that weren't all downloaded.
+        if (ImportImages::hasImages()) {
+            $this->redirect(ImportImages::getUrl());
+        }
+
         $this->form->fill();
         $this->fillLocationTypes();
     }
@@ -250,6 +255,14 @@ class ImportFile extends Page implements HasTable
                 TextColumn::make('category')
                     ->state(fn (ImportRow $record) => $this->line($record)->category)
                     ->placeholder('None'),
+                TextColumn::make('image_and_links')
+                    ->label('Image and links')
+                    // The description is only shown below a state, not below a placeholder.
+                    ->state(fn (ImportRow $record) => $this->imageAndLinks($record) ?? ($this->line($record)->unusableUrls === [] ? null : 'None'))
+                    ->placeholder('None')
+                    ->description(fn (ImportRow $record) => implode('. ', $this->line($record)->unusableUrls) ?: null)
+                    ->visible(fn () => $this->hasImagesOrLinks())
+                    ->wrap(),
                 TextColumn::make('status')
                     ->state(fn (ImportRow $record) => $this->line($record)->status())
                     ->description(fn (ImportRow $record) => $this->line($record)->status() === ImportStatus::Problem ? $this->line($record)->problem : null)
@@ -383,7 +396,11 @@ class ImportFile extends Page implements HasTable
                 ->send();
         }
 
-        $this->redirect($orders === null ? SupplyResource::getUrl() : OrderResource::getUrl());
+        $this->redirect(match (true) {
+            ImportImages::hasImages() => ImportImages::getUrl(),
+            $orders === null => SupplyResource::getUrl(),
+            default => OrderResource::getUrl(),
+        });
     }
 
     /** @return list<string> */
@@ -475,6 +492,25 @@ class ImportFile extends Page implements HasTable
         $package = $line->item === null ? $line->packageType : $line->item->purchasePackage();
 
         return $line->cost === null ? null : Money::perUnit($line->cost).' '.($package === null ? $line->unit->per() : "per {$package}");
+    }
+
+    /** What the item gets, such as "Image, 2 purchase links, 1 link". */
+    private function imageAndLinks(ImportRow $row): ?string
+    {
+        $line = $this->line($row);
+        $count = fn (array $links, string $noun) => $links === [] ? null : count($links).' '.Str::plural($noun, count($links));
+
+        return implode(', ', array_filter([
+            $line->imageUrl === null ? null : 'Image',
+            $count($line->purchaseLinks, 'purchase link'),
+            $count($line->links, 'link'),
+        ])) ?: null;
+    }
+
+    private function hasImagesOrLinks(): bool
+    {
+        return $this->import() !== null && $this->preview()->lines->contains(fn (Line $line) => $line->imageUrl !== null
+            || $line->purchaseLinks !== [] || $line->links !== [] || $line->unusableUrls !== []);
     }
 
     private function countRows(int $count): string

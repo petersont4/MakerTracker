@@ -15,6 +15,7 @@ use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /** The details of one purchase, which are the same for tools and supplies. */
@@ -46,10 +47,16 @@ class PurchaseFields
     /** One of the stores that were used before, or a new one. */
     public static function store(): Select
     {
-        return ReusableTextSelect::make('store', fn () => Purchase::query()->whereNotNull('store')->distinct()->pluck('store')
-            ->merge(Order::query()->distinct()->pluck('store'))
-            ->merge(PurchaseLink::query()->whereNotNull('store')->distinct()->pluck('store')), 'store')
+        return ReusableTextSelect::make('store', self::usedStores(...), 'store')
             ->label('Store');
+    }
+
+    /** @return Collection<int, string> */
+    public static function usedStores(): Collection
+    {
+        return Purchase::query()->whereNotNull('store')->distinct()->pluck('store')
+            ->merge(Order::query()->distinct()->pluck('store'))
+            ->merge(PurchaseLink::query()->whereNotNull('store')->distinct()->pluck('store'));
     }
 
     /**

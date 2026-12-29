@@ -51,6 +51,11 @@ class ReceiptsPreview extends Preview
         });
     }
 
+    protected function storeOf(ImportRow $row): ?string
+    {
+        return $this->orders[$this->orderOfRow[$row->id]]['store'];
+    }
+
     public function warnings(): array
     {
         $numbers = $this->importedOrders()->pluck('order_number')->filter()->unique(Values::key(...));
