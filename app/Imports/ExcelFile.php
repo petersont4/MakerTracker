@@ -60,13 +60,13 @@ class ExcelFile
         throw new UnreadableFile('The columns weren\'t found. An inventory needs Item, Location and QTY. Receipts need Store, Date, Item and QTY.');
     }
 
-    /** The same for files with the same rows, also when the categories or the order of the columns are different. */
+    /** The same for files with the same rows, also when only the categories, images, links or the order of the columns are different. */
     public function fingerprint(): string
     {
         $rows = array_map(function (array $row) {
             ksort($row);
 
-            return array_map(strval(...), Arr::except($row, 'category'));
+            return array_map(strval(...), Arr::except($row, ['category', 'image_url', 'purchase_url', 'links']));
         }, $this->rows);
 
         return hash('sha256', $this->type->value.json_encode(array_values($rows)));

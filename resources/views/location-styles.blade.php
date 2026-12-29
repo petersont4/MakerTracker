@@ -1,4 +1,4 @@
-{{-- Styles for the location pages, the location map and the images of items. --}}
+{{-- Styles for the location pages, the location map, the images of items and imports. --}}
 <style>
     .app-map-scroll { position: relative; overflow-x: auto; padding: .5rem; }
 
@@ -106,5 +106,14 @@
     .app-choices a:hover, .app-choices a:focus-visible { border-color: var(--gray-500); }
     .dark .app-choices a { border-color: var(--gray-700); }
     .app-choices strong { font-weight: 600; }
+    .app-progress { display: grid; gap: .75rem; }
+    .app-progress strong, .app-failed strong { font-weight: 600; }
+    .app-progress progress { appearance: none; width: 100%; height: .75rem; overflow: hidden; border: 0; border-radius: 9999px; background: var(--gray-200); }
+    .app-progress progress::-webkit-progress-bar { background: transparent; }
+    .app-progress progress::-webkit-progress-value { background: var(--primary-600); }
+    .app-progress progress::-moz-progress-bar { background: var(--primary-600); }
+    .dark .app-progress progress { background: var(--gray-700); }
+    .app-failed { display: grid; gap: 1rem; font-size: .875rem; overflow-wrap: anywhere; }
+    .app-failed a { text-decoration: underline; }
     .app-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
 </style>

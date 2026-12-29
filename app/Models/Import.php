@@ -38,6 +38,12 @@ class Import extends Model
         return $this->hasMany(ImportRow::class)->orderBy('number');
     }
 
+    /** @return HasMany<ImportImage, $this> */
+    public function images(): HasMany
+    {
+        return $this->hasMany(ImportImage::class);
+    }
+
     /** The preview that someone has open, if any. Everybody has one at a time. */
     public static function openFor(User $user): ?self
     {

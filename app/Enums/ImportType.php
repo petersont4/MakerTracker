@@ -30,6 +30,9 @@ enum ImportType: string implements HasLabel
             'quantity' => ['qty', 'quantity'],
             'category' => ['category'],
             'unit' => ['unit'],
+            'image_url' => ['imageurl', 'image'],
+            'purchase_url' => ['purchaseurl', 'purchaseurls', 'purchaselink', 'purchaselinks'],
+            'links' => ['links', 'link'],
         ];
 
         return match ($this) {

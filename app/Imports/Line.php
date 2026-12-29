@@ -27,6 +27,19 @@ class Line
 
     public float $quantity = 0;
 
+    // What the item gets, without what it already has
+
+    public ?string $imageUrl = null;
+
+    /** @var list<array{store: ?string, url: string}> */
+    public array $purchaseLinks = [];
+
+    /** @var list<array{name: string, url: string}> */
+    public array $links = [];
+
+    /** @var list<string> What is left out because it isn't a URL, in full sentences. */
+    public array $unusableUrls = [];
+
     // Only for an inventory
 
     public ?string $location = null;

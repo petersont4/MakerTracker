@@ -134,6 +134,7 @@ An inventory has a row for each item in each location:
 | QTY | How many there are |
 | Category | Optional. For new supplies, and ones without a category |
 | Unit | Optional: pieces, feet, meters, grams or milliliters. Without one, it is pieces |
+| Image URL, Purchase URL, Links | Optional, see below |
 
 What is added this way is a purchase without a known cost. A new drawer or compartment has no position, so it is listed
 under the **Location map** until its row and column are filled in.
@@ -148,6 +149,18 @@ Receipts have a row for each item, and become orders that are **On order**:
 | Shipping, Tax, Expected, Tracking | Optional, and once per order |
 | Package type, Size | Optional, such as `pack` and `100`. The quantity and cost are then per package |
 | Type | Optional. `Tool` for a new item that is a tool |
+| Image URL, Purchase URL, Links | Optional, see below |
+
+Both can have an image and links for the item:
+
+| Column | |
+| --- | --- |
+| Image URL | The server downloads a copy after the import, unless the item has an image. The ones that can't be downloaded are listed |
+| Purchase URL | One or more, each on its own line in the cell, with the store in front: `DigiKey: https://...`. On a receipt, the store of the order is used when there is none |
+| Links | The same, with a name in front: `Datasheet: https://...` |
+
+An item keeps the links it has, and doesn't get the same one twice. In an inventory, a quantity of 0 adds these without
+changing the stock.
 
 In the code, `app/Imports` reads the file and works out what each row does.
 
@@ -239,7 +252,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 
 | Folder | What is in it |
 | --- | --- |
-| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `PurchaseLink` (the page of a tool or supply in a store), `Attachment` (a file or link of a tool or supply), `Project`, `NeededSupply` (what a project still needs), `ProjectStatus`, `TimeEntry` (labor or printer hours), `ExpectedHours`, `ProjectCharge`, `Payment`, `PaymentMethod`, `Invoice`, `InvoiceLine`, `Customer`, and `Import` and `ImportRow` (an uploaded Excel file) |
+| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `PurchaseLink` (the page of a tool or supply in a store), `Attachment` (a file or link of a tool or supply), `Project`, `NeededSupply` (what a project still needs), `ProjectStatus`, `TimeEntry` (labor or printer hours), `ExpectedHours`, `ProjectCharge`, `Payment`, `PaymentMethod`, `Invoice`, `InvoiceLine`, `Customer`, `Import` and `ImportRow` (an uploaded Excel file), and `ImportImage` (an image to download after an import) |
 | `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
 | `app/Filament/Items` | What the tool and supply pages share: the image, the purchase links, and the Files and links tab |
@@ -248,7 +261,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 | `app/Filament/Spools` | The lists of spools, rolls and bottles, their buttons, and the fields of a filament |
 | `app/Filament/Orders` | What pages share about orders: the fields of an item, the Receive and Cancel buttons, and the On order column |
 | `app/Filament/Pages/OrderLists.php` | The order lists. `app/Filament/Orders/OrderList.php` works out what is on them |
-| `app/Filament/Pages/ImportFile.php` | The Import page. `app/Imports` works out what is imported |
+| `app/Filament/Pages/ImportFile.php` | The Import page. `app/Imports` works out what is imported, and `ImportImages.php` downloads the images after it |
 | `app/Filament/Projects` | The Project field, for what something is used for |
 | `app/Filament/Invoices` | The Estimate and Create invoice buttons, and the fields of a payment |
 | `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |
