@@ -2,8 +2,9 @@
 
 Inventory management for a makerspace: tools, supplies, where they are and what they are used for.
 
-**Working now:** tools and supplies with their purchases, stock counts per location, orders and order lists, spools of filament, the places they are kept with a map of the wall,
-projects with their labor and printer hours, customers, estimates, invoices and payments, imports from Excel, logins, accounts and site settings. The rest of the inventory is being built. The
+It keeps track of tools and supplies with their purchases, stock counts per location, orders and order lists, spools of
+filament, the places things are kept with a map of the wall, projects with their labor and printer hours, customers,
+estimates, invoices and payments. It can import an inventory and receipts from Excel. The
 [milestones](https://github.com/petersont4/MakerTracker/milestones) show what is planned.
 
 Built with [Laravel](https://laravel.com/docs) and
@@ -281,11 +282,11 @@ Each new feature adds a factory for its records, and adds them to `SampleDataSee
 
 ## Version numbers
 
-The version is at the bottom of every page once you are logged in. It has three numbers, such as 0.2.1:
+The version is at the bottom of every page once you are logged in. It has three numbers, such as 1.2.1:
 
 - A new feature raises the middle number and sets the last one to 0.
 - A fix raises the last number.
-- The first number stays 0 until the app is ready for everyday use, which becomes 1.0.0.
+- The first number is for big changes. 1.0.0 is the first version for everyday use.
 
 The number is kept in `config/app.php`. Every pull request that changes the software raises it, as
 the last step before merging. When a new number reaches `main`, GitHub creates a
