@@ -3,7 +3,7 @@
 Inventory management for a makerspace: tools, supplies, where they are and what they are used for.
 
 **Working now:** tools and supplies with their purchases, stock counts per location, orders and order lists, spools of filament, the places they are kept with a map of the wall,
-projects with their labor and printer hours, the customers they are for, logins, accounts and site settings. The rest of the inventory is being built. The
+projects with their labor and printer hours, customers, estimates, invoices and payments, logins, accounts and site settings. The rest of the inventory is being built. The
 [milestones](https://github.com/petersont4/MakerTracker/milestones) show what is planned.
 
 Built with [Laravel](https://laravel.com/docs) and
@@ -39,7 +39,7 @@ The database lives in the `db-data` Docker volume. To back it up:
 docker compose exec db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump --no-tablespaces -u "$MYSQL_USER" "$MYSQL_DATABASE"' > backup.sql
 ```
 
-Photos are in the `uploads` volume. To back them up:
+Photos and the logo are in the `uploads` volume. To back them up:
 
 ```sh
 docker compose exec app tar -C storage/app -cz private > photos.tar.gz
@@ -149,6 +149,26 @@ What a project uses is on its page, along with its cost:
 What has no known cost or rate counts as nothing, and is marked as unknown. Once a project is complete, its supplies,
 tools, hours and labor rate can't change until it gets another status.
 
+## Estimates, invoices and payments
+
+**Estimate** on the page of a project shows what its customer will pay, and saves it as a PDF. It is worked out each
+time, from:
+
+- The supplies that were used and the ones under **Needed**, one line for each, with the markup of the project added.
+  The markup starts as the one under **Settings > Site settings**, and the customer never sees it.
+- The hours that were logged. When more are entered under **Expected hours**, those count instead.
+- **Other charges**, such as shipping. A discount is one with an amount below 0.
+
+**Create invoice** works once the project is complete and has a customer. The invoice has only what was really used.
+Its lines and prices never change. To correct one, delete it, change the project and create a new one, which gets a new
+number. Until it is deleted, the project stays complete. The names and addresses at the top are the current ones.
+
+**Payments** belong to the project, so a deposit can be added before there is an invoice. How customers can pay is
+under **Settings > Payment methods**. The top of the PDF, with a logo, is under **Settings > Site settings**.
+
+In the code, `app/Support/ProjectPrice.php` works out the lines, `Invoice::createFor` keeps a copy of them, and
+`app/Support/Pdf.php` makes the PDF from `resources/views/documents`.
+
 ## A test site with sample data
 
 Set `APP_ENV=dev` in the `.env` of a site that is only for testing. The bottom of every page then
@@ -180,7 +200,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 
 | Folder | What is in it |
 | --- | --- |
-| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `Project`, `NeededSupply` (what a project still needs), `ProjectStatus`, `TimeEntry` (labor or printer hours) and `Customer` |
+| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `Project`, `NeededSupply` (what a project still needs), `ProjectStatus`, `TimeEntry` (labor or printer hours), `ExpectedHours`, `ProjectCharge`, `Payment`, `PaymentMethod`, `Invoice`, `InvoiceLine` and `Customer` |
 | `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
 | `app/Filament/Purchases` | What the tool and supply pages share: the fields, list and columns for purchases |
@@ -189,6 +209,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 | `app/Filament/Orders` | What pages share about orders: the fields of an item, the Receive and Cancel buttons, and the On order column |
 | `app/Filament/Pages/OrderLists.php` | The order lists. `app/Filament/Orders/OrderList.php` works out what is on them |
 | `app/Filament/Projects` | The Project field, for what something is used for |
+| `app/Filament/Invoices` | The Estimate and Create invoice buttons, and the fields of a payment |
 | `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |
 | `app/Filament/Locations` | What the tool and supply pages share: the Locations field, with its map |
 | `app/Filament/PhotoField.php` | The field to upload photos with |
@@ -196,7 +217,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 | `app/Enums/ColorScheme.php` | The colors to choose from. `resources/views/theme.blade.php` has the styles that go with them |
 | `app/Enums/LocationType.php` | The types of places, and which goes inside which |
 | `app/Console/Commands` | Commands to run on the server |
-| `app/Support` | Small helpers, such as telling a test site from the real one |
+| `app/Support` | Small helpers, such as telling a test site from the real one, and working out prices and PDFs |
 | `database/migrations` | The database tables |
 | `database/factories` | Make made-up records, for the tests and the sample data |
 | `database/seeders` | The sample data |

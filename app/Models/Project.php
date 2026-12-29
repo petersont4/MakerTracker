@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\PriceLine;
+use App\Support\ProjectPrice;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -10,10 +12,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /** Something that is being made, for a customer or, without one, for yourself. */
-#[Fillable(['name', 'customer_id', 'project_status_id', 'notes', 'photos', 'labor_rate'])]
+#[Fillable(['name', 'customer_id', 'project_status_id', 'notes', 'photos', 'labor_rate', 'markup'])]
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
@@ -38,13 +42,17 @@ class Project extends Model
         return [
             'photos' => 'array',
             'labor_rate' => 'float',
+            'markup' => 'float',
         ];
     }
 
     protected static function booted(): void
     {
         // Kept on the project, so that a new rate in the settings is only for new projects.
-        static::creating(fn (self $project) => $project->labor_rate ??= SiteSetting::current()->labor_rate);
+        static::creating(function (self $project) {
+            $project->labor_rate ??= SiteSetting::current()->labor_rate;
+            $project->markup ??= SiteSetting::current()->markup;
+        });
 
         static::deleted(fn (self $project) => Storage::disk(self::PHOTO_DISK)->delete($project->photos ?? []));
 
@@ -151,6 +159,74 @@ class Project extends Model
     {
         return $this->stockChanges->sum(fn (StockChange $change) => $change->cost() ?? 0)
             + $this->timeEntries->sum(fn (TimeEntry $entry) => $entry->cost() ?? 0);
+    }
+
+    /**
+     * How long it will take in total, for the estimate.
+     *
+     * @return HasMany<ExpectedHours, $this>
+     */
+    public function expectedHours(): HasMany
+    {
+        return $this->hasMany(ExpectedHours::class)->chaperone('project');
+    }
+
+    /** @return HasMany<ProjectCharge, $this> */
+    public function charges(): HasMany
+    {
+        return $this->hasMany(ProjectCharge::class)->orderBy('id');
+    }
+
+    /** @return HasMany<Payment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /** @return HasOne<Invoice, $this> */
+    public function invoice(): HasOne
+    {
+        return $this->hasOne(Invoice::class);
+    }
+
+    /** What is added to the cost of materials, in percent. A project without its own markup has the one in the settings. */
+    public function markup(): float
+    {
+        return $this->markup ?? SiteSetting::current()->markup ?? 0;
+    }
+
+    /** @return Collection<int, PriceLine> What the customer pays for, as it is now. An invoice keeps its own copy. */
+    public function priceLines(): Collection
+    {
+        return (new ProjectPrice($this))->lines();
+    }
+
+    public function paid(): float
+    {
+        return round($this->payments->sum('amount'), 2);
+    }
+
+    /** What has to happen before there can be an invoice, or null when there can be one now. */
+    public function whyNoInvoice(): ?string
+    {
+        $reason = match (true) {
+            $this->invoice()->exists() => 'This project has an invoice already.',
+            ! $this->isComplete() => 'Complete the project first.',
+            $this->customer_id === null => 'Choose a customer first.',
+            default => null,
+        };
+
+        if ($reason !== null) {
+            return $reason;
+        }
+
+        $lines = $this->priceLines();
+
+        return match (true) {
+            $lines->isEmpty() => 'There is nothing to invoice.',
+            round($lines->sum('amount'), 2) < 0 => 'The total is below $0.',
+            default => null,
+        };
     }
 
     public function isComplete(): bool

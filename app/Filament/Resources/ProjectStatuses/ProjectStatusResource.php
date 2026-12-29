@@ -44,7 +44,9 @@ class ProjectStatusResource extends Resource
                 ->unique(ProjectStatus::class, 'name', ignoreRecord: true),
             Toggle::make('is_complete')
                 ->label('Counts as complete')
-                ->helperText('Turn this on for a status that comes after the work is done, such as "Delivered".'),
+                ->helperText('Turn this on for a status that comes after the work is done, such as "Delivered".')
+                // Projects with an invoice stay complete.
+                ->disabled(fn (?ProjectStatus $record) => $record?->is_complete === true && $record->projects()->whereHas('invoice')->exists()),
         ]);
     }
 

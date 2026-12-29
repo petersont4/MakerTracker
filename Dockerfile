@@ -1,7 +1,7 @@
 # FrankenPHP is PHP with a web server (Caddy) built in, so the app is one container.
 FROM dunglas/frankenphp:php8.4
 
-RUN install-php-extensions intl opcache pcntl pdo_mysql zip
+RUN install-php-extensions gd intl opcache pcntl pdo_mysql zip
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

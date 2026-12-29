@@ -4,13 +4,17 @@ namespace Database\Seeders;
 
 use App\Enums\Unit;
 use App\Models\Customer;
+use App\Models\ExpectedHours;
 use App\Models\FilamentBrand;
 use App\Models\FilamentMaterial;
+use App\Models\Invoice;
 use App\Models\Location;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PackageType;
+use App\Models\Payment;
 use App\Models\Project;
+use App\Models\ProjectCharge;
 use App\Models\ProjectStatus;
 use App\Models\Purchase;
 use App\Models\SiteSetting;
@@ -40,8 +44,15 @@ class SampleDataSeeder extends Seeder
         }
 
         $this->accounts();
-        // New projects start with this labor rate.
-        SiteSetting::current()->fill(['labor_rate' => 25])->save();
+        // New projects start with this labor rate and markup.
+        SiteSetting::current()->fill([
+            'labor_rate' => 25,
+            'markup' => 20,
+            'business_name' => 'Sample Makerspace',
+            'business_address' => "12 Sample Street\nSampletown, NY 10000",
+            'business_email' => 'makerspace@example.com',
+            'business_phone' => '555-0100',
+        ])->save();
         $this->projects();
         // The places come first, because the tools and supplies are kept in them.
         $this->wallBoards();
@@ -55,6 +66,7 @@ class SampleDataSeeder extends Seeder
         $this->projectHours();
         $this->completeProjects();
         $this->neededSupplies();
+        $this->estimatesAndInvoices();
     }
 
     /** Nobody can log in with these: their passwords are random. */
@@ -452,6 +464,27 @@ class SampleDataSeeder extends Seeder
         $order = Order::factory()->create(['store' => 'Sample Online', 'order_number' => 'SAMPLE-2004', 'ordered_on' => today()->subDay(), 'expected_on' => today()->addDays(6)]);
         OrderItem::factory()->for($order)->create(['supply_id' => $wire->id, 'packages' => 1, 'package_size' => 100, 'package_cost' => 15.99])
             ->orderFor($wire->neededSupplies()->pluck('id')->all());
+    }
+
+    /** Hours for two estimates, a deposit, and an invoice that was partly paid. */
+    private function estimatesAndInvoices(): void
+    {
+        $project = fn (string $name): Project => Project::query()->where('name', $name)->sole();
+        $printer = Tool::query()->where('name', 'Filament 3D printer')->sole();
+
+        foreach (['Plant watering controller' => [4, 9], 'Counter sign with lights' => [6, 30]] as $name => [$labor, $printing]) {
+            ExpectedHours::factory()->for($project($name))->create(['minutes' => $labor * 60]);
+            ExpectedHours::factory()->for($project($name))->create(['tool_id' => $printer->id, 'minutes' => $printing * 60]);
+        }
+
+        ProjectCharge::factory()->for($project('Counter sign with lights'))->create(['description' => 'Delivery', 'amount' => 15]);
+        Payment::factory()->for($project('Counter sign with lights'))->create(['amount' => 50, 'paid_on' => today()->subDays(3), 'note' => 'Deposit']);
+
+        $handles = $project('Replacement drawer handles');
+        ProjectCharge::factory()->for($handles)->create(['description' => 'Shipping', 'amount' => 8.50]);
+        ProjectCharge::factory()->for($handles)->create(['description' => 'Discount', 'amount' => -5]);
+        Payment::factory()->for($handles)->create(['amount' => 20, 'paid_on' => today()->subDay()]);
+        Invoice::createFor($handles, today()->subDays(2), today()->addDays(28));
     }
 
     /**

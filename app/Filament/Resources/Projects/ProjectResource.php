@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Projects;
 use App\Filament\Resources\Projects\Pages\CreateProject;
 use App\Filament\Resources\Projects\Pages\EditProject;
 use App\Filament\Resources\Projects\Pages\ListProjects;
+use App\Filament\Resources\Projects\Pages\ViewEstimate;
 use App\Filament\Resources\Projects\Schemas\ProjectForm;
 use App\Filament\Resources\Projects\Tables\ProjectsTable;
 use App\Models\Project;
@@ -67,6 +68,9 @@ class ProjectResource extends Resource
             ToolsRelationManager::class,
             LaborRelationManager::class,
             PrinterHoursRelationManager::class,
+            ExpectedHoursRelationManager::class,
+            ChargesRelationManager::class,
+            PaymentsRelationManager::class,
         ];
     }
 
@@ -76,6 +80,7 @@ class ProjectResource extends Resource
             'index' => ListProjects::route('/'),
             'create' => CreateProject::route('/create'),
             'edit' => EditProject::route('/{record}/edit'),
+            'estimate' => ViewEstimate::route('/{record}/estimate'),
         ];
     }
 }

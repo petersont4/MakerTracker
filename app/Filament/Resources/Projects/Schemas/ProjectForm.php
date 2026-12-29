@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Projects\Schemas;
 
+use App\Filament\MarkupField;
 use App\Filament\PhotoField;
 use App\Filament\RateField;
 use App\Filament\Resources\Customers\Schemas\CustomerForm;
@@ -9,6 +10,7 @@ use App\Models\Customer;
 use App\Models\Project;
 use App\Models\ProjectStatus;
 use App\Models\SiteSetting;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -28,18 +30,30 @@ class ProjectForm
                     ->columnSpanFull()
                     ->schema([
                         self::name(),
-                        self::customer(),
+                        self::customer()
+                            // The invoice is for this customer.
+                            ->disabled(fn (?Project $record) => $record?->invoice !== null),
                         Select::make('project_status_id')
                             ->label('Status')
                             ->relationship('status', 'name', fn (Builder $query) => $query->orderBy('position'))
                             ->default(fn () => ProjectStatus::forNewProjects()?->id)
                             ->selectablePlaceholder(false)
-                            ->required(),
+                            ->required()
+                            ->rule(fn (?Project $record) => function (string $attribute, mixed $value, Closure $fail) use ($record) {
+                                if ($record?->invoice !== null && ! ProjectStatus::query()->find($value)?->is_complete) {
+                                    $fail("Delete invoice {$record->invoice->number} first.");
+                                }
+                            }),
                         RateField::make('labor_rate')
                             ->label('Labor rate')
                             ->default(fn () => SiteSetting::current()->labor_rate)
                             ->placeholder(fn () => SiteSetting::current()->labor_rate)
                             // It would change what the project cost.
+                            ->disabled(fn (?Project $record) => $record?->isComplete() === true),
+                        MarkupField::make()
+                            ->default(fn () => SiteSetting::current()->markup)
+                            ->placeholder(fn () => SiteSetting::current()->markup)
+                            // It would change what the project costs the customer.
                             ->disabled(fn (?Project $record) => $record?->isComplete() === true),
                         Textarea::make('notes')
                             ->autosize()
