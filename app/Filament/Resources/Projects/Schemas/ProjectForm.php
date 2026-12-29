@@ -3,10 +3,12 @@
 namespace App\Filament\Resources\Projects\Schemas;
 
 use App\Filament\PhotoField;
+use App\Filament\RateField;
 use App\Filament\Resources\Customers\Schemas\CustomerForm;
 use App\Models\Customer;
 use App\Models\Project;
 use App\Models\ProjectStatus;
+use App\Models\SiteSetting;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -33,6 +35,12 @@ class ProjectForm
                             ->default(fn () => ProjectStatus::forNewProjects()?->id)
                             ->selectablePlaceholder(false)
                             ->required(),
+                        RateField::make('labor_rate')
+                            ->label('Labor rate')
+                            ->default(fn () => SiteSetting::current()->labor_rate)
+                            ->placeholder(fn () => SiteSetting::current()->labor_rate)
+                            // It would change what the project cost.
+                            ->disabled(fn (?Project $record) => $record?->isComplete() === true),
                         Textarea::make('notes')
                             ->autosize()
                             ->maxLength(5000)

@@ -3,7 +3,7 @@
 Inventory management for a makerspace: tools, supplies, where they are and what they are used for.
 
 **Working now:** tools and supplies with their purchases, stock counts per location, orders and order lists, spools of filament, the places they are kept with a map of the wall,
-projects and the customers they are for, logins, accounts and site settings. The rest of the inventory is being built. The
+projects with their labor and printer hours, the customers they are for, logins, accounts and site settings. The rest of the inventory is being built. The
 [milestones](https://github.com/petersont4/MakerTracker/milestones) show what is planned.
 
 Built with [Laravel](https://laravel.com/docs) and
@@ -134,16 +134,20 @@ A project has a status, and is for a customer or for yourself. The statuses are 
 **Settings > Project statuses**. "Complete" always stays, and others can count as complete
 too, which is how the app knows that a project is finished.
 
-What a project uses is on its page, along with the cost so far:
+What a project uses is on its page, along with its cost:
 
 - **Add supply** takes it out of stock right away. It costs as much as the most expensive purchase that has some
   left, unless another purchase is chosen under **Cost**.
 - Something can be edited or removed later, and the difference goes back into stock. A spool, roll or bottle that was
   weighed or counted since then is an exception, because that already says how much was really left.
 - **Add tools** keeps track of which tools were used. They don't add to the cost.
+- **Add labor** adds the time that was worked. It costs the labor rate of the project, which starts as the one under
+  **Settings > Site settings**. A new rate there is only for new projects.
+- **Add printer hours** adds how long a printer ran. A printer is a tool with **Printer** turned on, and it has its
+  own rate. Older prints keep the rate they were saved with. The page of the printer has its total hours.
 
-A supply without any known cost counts as nothing, and is marked as unknown. Once a project is complete, its supplies
-and tools can't change until it gets another status.
+What has no known cost or rate counts as nothing, and is marked as unknown. Once a project is complete, its supplies,
+tools, hours and labor rate can't change until it gets another status.
 
 ## A test site with sample data
 
@@ -176,7 +180,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 
 | Folder | What is in it |
 | --- | --- |
-| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `Project`, `NeededSupply` (what a project still needs), `ProjectStatus` and `Customer` |
+| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `Project`, `NeededSupply` (what a project still needs), `ProjectStatus`, `TimeEntry` (labor or printer hours) and `Customer` |
 | `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
 | `app/Filament/Purchases` | What the tool and supply pages share: the fields, list and columns for purchases |

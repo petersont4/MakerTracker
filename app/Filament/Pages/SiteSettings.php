@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\ColorSchemeField;
+use App\Filament\RateField;
 use App\Models\SiteSetting;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -50,6 +51,12 @@ class SiteSettings extends Page
                     ->aside()
                     ->schema([
                         ColorSchemeField::make('color_scheme')->label('Color')->hiddenLabel(),
+                    ]),
+                Section::make('Labor')
+                    ->description('New projects start with this rate.')
+                    ->aside()
+                    ->schema([
+                        RateField::make('labor_rate'),
                     ]),
             ]);
     }
