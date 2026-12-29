@@ -1,4 +1,4 @@
-{{-- Styles for the location pages and the location map. --}}
+{{-- Styles for the location pages, the location map and the images of items. --}}
 <style>
     .app-map-scroll { position: relative; overflow-x: auto; padding: .5rem; }
 
@@ -86,6 +86,9 @@
     .app-place:hover { border-color: var(--gray-500); }
     .dark .app-place { border-color: var(--gray-700); }
     .app-place img { width: 100%; height: 8rem; object-fit: cover; }
+    .app-place img.app-place-icon { height: 4rem; padding: .5rem .5rem 0; }
+    /* The whole item, not only the middle of it. */
+    img.app-item-image { object-fit: contain; }
     .app-place div { padding: .6rem .75rem; }
     .app-place strong { font-weight: 600; overflow-wrap: anywhere; }
     .app-photo { max-width: 100%; max-height: 32rem; border-radius: .5rem; }

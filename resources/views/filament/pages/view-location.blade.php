@@ -47,6 +47,9 @@
             <div class="app-places">
                 @foreach ($items as $item)
                     <a class="app-place" href="{{ $item instanceof Tool ? ToolResource::getUrl('edit', ['record' => $item]) : SupplyResource::getUrl('edit', ['record' => $item]) }}">
+                        @if ($item->image)
+                            <img class="app-place-icon app-item-image" src="{{ $item->imageUrl() }}" alt="" loading="lazy">
+                        @endif
                         <div>
                             <strong>{{ $item->name }}</strong>
                             <p class="app-note">{{ $item instanceof Tool ? 'Tool' : $item->unit->format($item->stockAt($location->id)) }}</p>

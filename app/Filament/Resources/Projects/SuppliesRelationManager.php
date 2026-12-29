@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Projects;
 
+use App\Filament\Items\ItemImageColumn;
 use App\Filament\Resources\Spools\SpoolResource;
 use App\Filament\Resources\Supplies\SupplyResource;
 use App\Filament\Spools\SpoolActions;
@@ -58,6 +59,7 @@ class SuppliesRelationManager extends RelationManager
             ->description($isComplete ? self::COMPLETE : null)
             ->defaultSort(fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'))
             ->columns([
+                ItemImageColumn::make(fn (StockChange $record) => $record->supply->imageUrl()),
                 TextColumn::make('supply.name')
                     ->label('Supply')
                     ->description(fn (StockChange $record) => $record->reason)

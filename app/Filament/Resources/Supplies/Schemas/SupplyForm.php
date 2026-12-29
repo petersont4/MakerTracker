@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Supplies\Schemas;
 
 use App\Enums\Unit;
+use App\Filament\Items\ItemFields;
 use App\Filament\Locations\LocationField;
 use App\Filament\NumberField;
 use App\Filament\Purchases\FirstPurchaseSection;
@@ -90,6 +91,8 @@ class SupplyForm
                             ->columnSpanFull(),
                         LocationField::make()->hidden(self::hasSpools(...)),
                         LocationField::usual()->visible(self::hasSpools(...)),
+                        ItemFields::image(),
+                        ItemFields::purchaseUrl(),
                         Textarea::make('notes')
                             ->autosize()
                             ->maxLength(5000)

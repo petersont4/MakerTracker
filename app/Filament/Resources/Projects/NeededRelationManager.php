@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Projects;
 
+use App\Filament\Items\ItemImageColumn;
 use App\Filament\Orders\OrderList;
 use App\Filament\Resources\Supplies\SupplyResource;
 use App\Filament\Stock\StockActions;
@@ -45,6 +46,7 @@ class NeededRelationManager extends RelationManager
             ->defaultSort('id')
             ->recordAction(null)
             ->columns([
+                ItemImageColumn::make(fn (NeededSupply $record) => $record->supply->imageUrl()),
                 TextColumn::make('supply.name')
                     ->label('Supply')
                     ->url(fn (NeededSupply $record) => SupplyResource::getUrl('edit', ['record' => $record->supply_id]))

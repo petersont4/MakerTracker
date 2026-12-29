@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\Unit;
+use App\Models\Attachment;
 use App\Models\Customer;
 use App\Models\ExpectedHours;
 use App\Models\FilamentBrand;
@@ -25,6 +26,7 @@ use App\Models\TimeEntry;
 use App\Models\Tool;
 use App\Models\User;
 use App\Support\Environment;
+use App\Support\ItemImage;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -67,6 +69,48 @@ class SampleDataSeeder extends Seeder
         $this->completeProjects();
         $this->neededSupplies();
         $this->estimatesAndInvoices();
+        $this->imagesAndFiles();
+    }
+
+    /** Simple drawings, and links to pages that don't exist. */
+    private function imagesAndFiles(): void
+    {
+        // A color, and whether it is drawn as a spool.
+        $drawings = [
+            'ESP32 development board' => ['#1d4ed8', false],
+            'Soldering iron' => ['#f97316', false],
+            'Sample Filament PLA Black' => ['#262626', true],
+            'Sample Filament PETG Orange' => ['#f97316', true],
+            'Example Plastics PLA Blue' => ['#2563eb', true],
+        ];
+
+        foreach ($drawings as $name => [$color, $isSpool]) {
+            $item = Supply::query()->firstWhere('name', $name) ?? Tool::query()->where('name', $name)->sole();
+            $item->update(['image' => $this->drawing($color, $isSpool), 'purchase_url' => 'https://example.com/'.Str::slug($name)]);
+        }
+
+        $board = Supply::query()->where('name', 'ESP32 development board')->sole();
+        Attachment::factory()->for($board)->create(['name' => 'Datasheet', 'url' => 'https://example.com/esp32-datasheet']);
+        Attachment::factory()->for($board)->file("Sample notes about the pins of this board.\n")->create(['name' => 'Pins.txt']);
+    }
+
+    /** @return string Where the drawing is saved. */
+    private function drawing(string $color, bool $isSpool): string
+    {
+        $image = imagecreatetruecolor(400, 400);
+        imagefill($image, 0, 0, imagecolorallocate($image, 255, 255, 255));
+        $main = imagecolorallocate($image, ...sscanf($color, '#%02x%02x%02x'));
+        $gray = imagecolorallocate($image, 200, 200, 200);
+
+        if ($isSpool) {
+            imagefilledellipse($image, 200, 200, 360, 360, $main);
+            imagefilledellipse($image, 200, 200, 160, 160, $gray);
+        } else {
+            imagefilledrectangle($image, 60, 110, 340, 290, $main);
+            imagefilledrectangle($image, 150, 150, 250, 250, $gray);
+        }
+
+        return ItemImage::store($image);
     }
 
     /** Nobody can log in with these: their passwords are random. */

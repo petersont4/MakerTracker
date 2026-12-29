@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Tools\Schemas;
 
 use App\Enums\Unit;
+use App\Filament\Items\ItemFields;
 use App\Filament\Locations\LocationField;
 use App\Filament\Purchases\FirstPurchaseSection;
 use App\Filament\RateField;
@@ -32,6 +33,8 @@ class ToolForm
                             ->live(),
                         RateField::make('hourly_rate')
                             ->visible(fn (Get $get) => $get('is_printer')),
+                        ItemFields::image(),
+                        ItemFields::purchaseUrl(),
                         Textarea::make('notes')
                             ->autosize()
                             ->maxLength(5000),

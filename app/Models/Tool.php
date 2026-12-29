@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Unit;
+use App\Models\Concerns\HasImageAndFiles;
 use App\Models\Concerns\HasLocations;
 use App\Models\Concerns\HasPurchases;
 use Database\Factories\ToolFactory;
@@ -13,11 +14,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Something that is used and kept, such as a soldering iron. Printers also have an hourly rate. */
-#[Fillable(['name', 'notes', 'is_printer', 'hourly_rate'])]
+#[Fillable(['name', 'image', 'purchase_url', 'notes', 'is_printer', 'hourly_rate'])]
 class Tool extends Model
 {
     /** @use HasFactory<ToolFactory> */
-    use HasFactory, HasLocations, HasPurchases;
+    use HasFactory, HasImageAndFiles, HasLocations, HasPurchases;
 
     /**
      * @return array<string, string>

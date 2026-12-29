@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Tools;
 
+use App\Filament\Items\AttachmentsRelationManager;
 use App\Filament\Purchases\PurchasesRelationManager;
 use App\Filament\Resources\Tools\Pages\CreateTool;
 use App\Filament\Resources\Tools\Pages\EditTool;
@@ -61,6 +62,7 @@ class ToolResource extends Resource
     {
         return [
             PurchasesRelationManager::class,
+            AttachmentsRelationManager::class,
             ProjectsRelationManager::class,
         ];
     }
