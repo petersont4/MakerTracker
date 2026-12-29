@@ -1,0 +1,44 @@
+{
+    "manifest_version": "0.3",
+    "name": "makertracker",
+    "display_name": "MakerTracker",
+    "version": "1.0.0",
+    "description": "Lets Claude look things up in MakerTracker, and add or change them.",
+    "author": {
+        "name": "MakerTracker"
+    },
+    "server": {
+        "type": "node",
+        "entry_point": "server.js",
+        "mcp_config": {
+            "command": "node",
+            "args": ["${__dirname}/server.js"],
+            "env": {
+                "MAKERTRACKER_URL": "${user_config.url}",
+                "MAKERTRACKER_TOKEN": "${user_config.token}"
+            }
+        }
+    },
+    "tools_generated": true,
+    "user_config": {
+        "url": {
+            "type": "string",
+            "title": "Address",
+            "description": "The address of MakerTracker in your browser.",
+            "required": true
+        },
+        "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "From the Claude page of MakerTracker.",
+            "sensitive": true,
+            "required": true
+        }
+    },
+    "compatibility": {
+        "platforms": ["darwin", "win32", "linux"],
+        "runtimes": {
+            "node": ">=18"
+        }
+    }
+}

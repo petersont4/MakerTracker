@@ -169,6 +169,27 @@ under **Settings > Payment methods**. The top of the PDF, with a logo, is under 
 In the code, `app/Support/ProjectPrice.php` works out the lines, `Invoice::createFor` keeps a copy of them, and
 `app/Support/Pdf.php` makes the PDF from `resources/views/documents`.
 
+## Claude
+
+The Claude app on a computer can look things up in MakerTracker, and add or change them. Turn it on under
+**Settings > Claude**, which has the steps. It installs an extension in the Claude app, because that app only connects
+to addresses on the internet by itself. Everyone has a token of their own, and what Claude saves is saved by that account.
+
+- Claude can look up everything. It can add and change supplies, tools, locations, purchases, orders, stock, customers
+  and projects. It can't delete anything, create invoices, record payments or change settings.
+- It follows the same rules as the pages. An order number that was added already is refused, so a receipt isn't added twice.
+- Requests from outside a private network are refused. Behind a reverse proxy, that needs `TRUSTED_PROXIES` in `.env`,
+  because otherwise every request seems to come from the proxy.
+
+Claude Code can also connect without the extension:
+
+```sh
+claude mcp add --transport http --scope user makertracker http://localhost:8080/mcp --header "Authorization: Bearer TOKEN"
+```
+
+In the code, `app/Mcp/MakerTrackerServer.php` has the list of tools and what Claude is told about them. `app/Mcp/Lookups`
+only read, and `app/Mcp/Tools` add and change. They use the same methods as the pages, so stock always adds up.
+
 ## A test site with sample data
 
 Set `APP_ENV=dev` in the `.env` of a site that is only for testing. The bottom of every page then
@@ -213,6 +234,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 | `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |
 | `app/Filament/Locations` | What the tool and supply pages share: the Locations field, with its map |
 | `app/Filament/PhotoField.php` | The field to upload photos with |
+| `app/Mcp` | What Claude can look up, add and change. `resources/claude-extension` is what gets installed in the Claude app |
 | `app/Enums/Unit.php` | What supplies can be counted in |
 | `app/Enums/ColorScheme.php` | The colors to choose from. `resources/views/theme.blade.php` has the styles that go with them |
 | `app/Enums/LocationType.php` | The types of places, and which goes inside which |

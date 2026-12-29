@@ -42,6 +42,14 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // For Claude, which sends the token from the Claude page with each request.
+        'claude' => [
+            'driver' => 'token',
+            'provider' => 'users',
+            'storage_key' => 'claude_token',
+            'hash' => true,
+        ],
     ],
 
     /*

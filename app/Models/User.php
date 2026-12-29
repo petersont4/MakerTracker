@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 
 /** Someone who can log in. Every account can do everything. */
 #[Fillable(['name', 'username', 'email', 'password', 'is_active'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'claude_token'])]
 class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
@@ -56,5 +56,19 @@ class User extends Authenticatable implements FilamentUser
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->is_active;
+    }
+
+    /** Makes a new token for Claude. The old one stops working. It can't be shown again, because only a hash is kept. */
+    public function createClaudeToken(): string
+    {
+        $token = Str::random(48);
+        $this->forceFill(['claude_token' => hash('sha256', $token)])->save();
+
+        return $token;
+    }
+
+    public function removeClaudeToken(): void
+    {
+        $this->forceFill(['claude_token' => null])->save();
     }
 }
