@@ -2,7 +2,7 @@
 
 Inventory management for a makerspace: tools, supplies, where they are and what they are used for.
 
-**Working now:** tools and supplies with their purchases, stock counts per location, spools of filament, the places they are kept with a map of the wall,
+**Working now:** tools and supplies with their purchases, stock counts per location, orders and order lists, spools of filament, the places they are kept with a map of the wall,
 projects and the customers they are for, logins, accounts and site settings. The rest of the inventory is being built. The
 [milestones](https://github.com/petersont4/MakerTracker/milestones) show what is planned.
 
@@ -112,6 +112,22 @@ received or canceled, and don't count as stock before that.
 - To take back something that was received, delete its purchase on the page of the tool or supply. It is then on
   order again.
 
+## Order lists
+
+**Order lists** has everything that has to be ordered. Checked lines become one order, and the same supply on several
+lists becomes one item on it.
+
+- **General** has the supplies that are below their minimum stock.
+- Each project has a list of what it needs and isn't in stock. **Needed** on the page of a project is where that is added.
+
+What a project needs is set aside from stock as far as there is enough, and the rest is on its list until it is ordered.
+When it arrives, it is set aside for the project. It counts as used once it is added to the supplies of the project.
+Something set aside can be used for another project after checking **Use anyway**. It then goes back on the order list of
+the first one. When stock is short, the project that asked last misses out first, and new stock goes to the one that asked
+first. Nothing is set aside for a complete project.
+
+In the code, `NeededSupply` has these amounts, and `app/Models/Concerns/HasSetAside.php` divides the stock after every change.
+
 ## Projects
 
 A project has a status, and is for a customer or for yourself. The statuses are managed under
@@ -160,13 +176,14 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 
 | Folder | What is in it |
 | --- | --- |
-| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `Project`, `ProjectStatus` and `Customer` |
+| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `Project`, `NeededSupply` (what a project still needs), `ProjectStatus` and `Customer` |
 | `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
 | `app/Filament/Purchases` | What the tool and supply pages share: the fields, list and columns for purchases |
 | `app/Filament/Stock` | The Stock and Stock history tabs, and the Count, Shrink and Move buttons |
 | `app/Filament/Spools` | The lists of spools, rolls and bottles, their buttons, and the fields of a filament |
 | `app/Filament/Orders` | What pages share about orders: the fields of an item, the Receive and Cancel buttons, and the On order column |
+| `app/Filament/Pages/OrderLists.php` | The order lists. `app/Filament/Orders/OrderList.php` works out what is on them |
 | `app/Filament/Projects` | The Project field, for what something is used for |
 | `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |
 | `app/Filament/Locations` | What the tool and supply pages share: the Locations field, with its map |

@@ -10,11 +10,13 @@ use App\Filament\Projects\ProjectSelect;
 use App\Filament\Resources\FilamentBrands\FilamentBrandResource;
 use App\Filament\Stock\CostSelect;
 use App\Filament\Stock\StockActions;
+use App\Filament\Stock\UseAnyway;
 use App\Models\EmptySpool;
 use App\Models\Project;
 use App\Models\Spool;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -38,8 +40,9 @@ class SpoolActions
     public static function logPrint(): Action
     {
         return self::takeOut('logPrint', 'Log print', Heroicon::OutlinedPrinter, 'Filament used', 'Print logged', [
-            ProjectSelect::make()->required(),
+            ProjectSelect::make()->required()->live(),
             CostSelect::make(fn (Spool $record) => $record->supply),
+            self::useAnyway(),
             TextInput::make('reason')
                 ->label('Print')
                 ->placeholder('What you printed (optional)')
@@ -53,8 +56,9 @@ class SpoolActions
     public static function use(): Action
     {
         return self::takeOut('use', 'Use', Heroicon::OutlinedScissors, 'Amount used', 'Use saved', [
-            ProjectSelect::make()->required(),
+            ProjectSelect::make()->required()->live(),
             CostSelect::make(fn (Spool $record) => $record->supply),
+            self::useAnyway(),
         ], self::useForProject(...))
             ->hidden(fn (Spool $record) => $record->supply->isFilament());
     }
@@ -198,6 +202,7 @@ class SpoolActions
                     ->suffix($record->supply->unit->symbol())
                     ->helperText("{$record->formattedLeft()} left.")
                     ->rule('gt:0')
+                    ->live(debounce: 400)
                     ->autofocus()
                     ->required(),
                 ...$fields,
@@ -223,6 +228,11 @@ class SpoolActions
             $difference > 0 => $unit->format($difference).' added as found.',
             default => 'It matches what was recorded.',
         };
+    }
+
+    private static function useAnyway(): Checkbox
+    {
+        return UseAnyway::make(fn (Spool $record) => $record->supply, fn (Get $get) => Project::query()->find($get('project_id')));
     }
 
     /** @param  array<string, mixed>  $data */
@@ -302,7 +312,7 @@ class SpoolActions
         Notification::make()
             ->success()
             ->title($title)
-            ->body(trim("{$body} {$spool->fresh()->formattedLeft()} left."))
+            ->body(trim("{$body} {$spool->fresh()->formattedLeft()} left. {$spool->supply->describeBackOnOrderLists()}"))
             ->send();
 
         $livewire->dispatch(StockActions::CHANGED);

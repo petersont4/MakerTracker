@@ -37,7 +37,7 @@ trait HasPurchases
     /** How much still has to arrive. It isn't in stock yet. */
     public function quantityOnOrder(): float
     {
-        return round($this->openOrderItems->sum(fn (OrderItem $item) => $item->packagesOnOrder() * $item->package_size), 3);
+        return round($this->openOrderItems->sum(fn (OrderItem $item) => $item->quantityOnOrder()), 3);
     }
 
     /** What its purchases are counted in. */

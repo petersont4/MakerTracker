@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Orders\Schemas;
 
 use App\Filament\NumberField;
 use App\Filament\Orders\OrderItemFields;
+use App\Filament\Orders\OrderList;
 use App\Filament\Purchases\PurchaseFields;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
@@ -59,7 +60,8 @@ class OrderForm
                         Repeater::make('items')
                             ->hiddenLabel()
                             ->minItems(1)
-                            ->defaultItems(1)
+                            // Filled in already when the order comes from the order lists.
+                            ->default(fn () => OrderList::orderItems(request()->array('list')) ?: [[]])
                             ->reorderable(false)
                             ->addActionLabel('Add item')
                             ->schema(OrderItemFields::make()),

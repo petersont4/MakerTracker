@@ -48,6 +48,7 @@ class SampleDataSeeder extends Seeder
         $this->filament();
         $this->orders();
         $this->projectSupplies();
+        $this->neededSupplies();
     }
 
     /** Nobody can log in with these: their passwords are random. */
@@ -389,6 +390,26 @@ class SampleDataSeeder extends Seeder
         foreach (['Replacement drawer handles' => 'Complete', 'Drawer labels' => 'Complete', 'Plant watering controller' => 'Planned', 'Counter sign with lights' => 'On hold'] as $name => $status) {
             $project($name)->update(['project_status_id' => ProjectStatus::query()->where('name', $status)->sole()->id]);
         }
+    }
+
+    /** What two projects still need: some is in stock, some is on order, and the rest is on their order lists. */
+    private function neededSupplies(): void
+    {
+        $needs = [
+            'Plant watering controller' => ['ESP32 development board' => 2, 'Resistor 220 ohm' => 6],
+            'Counter sign with lights' => ['ESP32 development board' => 10, 'Sample Filament PETG Orange' => 600, 'Hookup wire 22 AWG, red' => 150],
+        ];
+
+        foreach ($needs as $project => $supplies) {
+            foreach ($supplies as $supply => $quantity) {
+                Supply::query()->where('name', $supply)->sole()->addNeeded(Project::query()->where('name', $project)->sole(), $quantity);
+            }
+        }
+
+        $wire = Supply::query()->where('name', 'Hookup wire 22 AWG, red')->sole();
+        $order = Order::factory()->create(['store' => 'Sample Online', 'order_number' => 'SAMPLE-2004', 'ordered_on' => today()->subDay(), 'expected_on' => today()->addDays(6)]);
+        OrderItem::factory()->for($order)->create(['supply_id' => $wire->id, 'packages' => 1, 'package_size' => 100, 'package_cost' => 15.99])
+            ->orderFor($wire->neededSupplies()->pluck('id')->all());
     }
 
     /**

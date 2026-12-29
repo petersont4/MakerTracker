@@ -56,6 +56,8 @@ class Purchase extends Model
         static::updating(fn (self $purchase) => $purchase->isDirty(['packages', 'package_size'])
             ? $purchase->supply?->correctPurchase($purchase, $purchase->totalQuantity())
             : null);
+        // It is on order again, and so is what it was for.
+        static::deleted(fn (self $purchase) => $purchase->orderItem?->unsetRelations()->takeFromOrderLists());
         static::deleting(fn (self $purchase) => $purchase->supply?->correctPurchase($purchase, 0));
     }
 

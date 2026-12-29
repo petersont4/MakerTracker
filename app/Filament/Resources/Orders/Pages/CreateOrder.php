@@ -15,7 +15,10 @@ class CreateOrder extends CreateRecord
     protected function handleRecordCreation(array $data): Model
     {
         $order = parent::handleRecordCreation(Arr::except($data, 'items'));
-        $order->items()->createMany(array_map(OrderItemFields::toRecord(...), array_values($data['items'])));
+
+        foreach ($data['items'] as $item) {
+            $order->items()->create(OrderItemFields::toRecord($item))->orderFor($item['needed'] ?? []);
+        }
 
         return $order;
     }

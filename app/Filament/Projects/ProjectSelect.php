@@ -8,7 +8,6 @@ use App\Models\ProjectStatus;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Builder;
 
 /** The project that something is used for. Complete ones aren't in the list, because nothing is added to those. */
 class ProjectSelect
@@ -18,7 +17,7 @@ class ProjectSelect
         return Select::make('project_id')
             ->label('Project')
             ->options(fn () => Project::query()
-                ->whereHas('status', fn (Builder $query) => $query->where('is_complete', false))
+                ->open()
                 ->orderBy('name')
                 ->pluck('name', 'id'))
             ->searchable()

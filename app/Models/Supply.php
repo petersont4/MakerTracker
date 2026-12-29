@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Unit;
 use App\Models\Concerns\HasLocations;
 use App\Models\Concerns\HasPurchases;
+use App\Models\Concerns\HasSetAside;
 use App\Models\Concerns\HasSpools;
 use App\Models\Concerns\HasStock;
 use Database\Factories\SupplyFactory;
@@ -22,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Supply extends Model
 {
     /** @use HasFactory<SupplyFactory> */
-    use HasFactory, HasLocations, HasPurchases, HasSpools, HasStock;
+    use HasFactory, HasLocations, HasPurchases, HasSetAside, HasSpools, HasStock;
 
     /** @var array<string, mixed> */
     protected $attributes = [

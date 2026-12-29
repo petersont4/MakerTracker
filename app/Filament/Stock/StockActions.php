@@ -65,7 +65,7 @@ class StockActions
                     StockChangeType::Found->value => 'added as found',
                 ];
 
-                self::done($livewire, 'Count saved', $changes === []
+                self::done($livewire, $supply, 'Count saved', $changes === []
                     ? 'It matches the recorded stock.'
                     : collect($changes)->map(fn (float $quantity, string $type) => $supply->unit->format($quantity).' '.$descriptions[$type].'.')->implode(' '));
             });
@@ -77,9 +77,10 @@ class StockActions
         return self::make('use', 'Use', Heroicon::OutlinedScissors)
             ->schema(fn (Component $livewire, mixed $record) => [
                 self::location($livewire, $record),
-                self::quantity(self::supply($livewire, $record))->rule('gt:0'),
-                ProjectSelect::make()->required(),
+                self::quantity(self::supply($livewire, $record))->rule('gt:0')->live(debounce: 400),
+                ProjectSelect::make()->required()->live(),
                 CostSelect::make(fn () => self::supply($livewire, $record)),
+                UseAnyway::make(fn () => self::supply($livewire, $record), fn (Get $get) => Project::query()->find($get('project_id'))),
             ])
             ->action(function (Action $action, Component $livewire, mixed $record, array $data) {
                 $supply = self::supply($livewire, $record);
@@ -90,7 +91,7 @@ class StockActions
                     Project::query()->findOrFail($data['project_id']),
                     $supply->purchases()->find($data['cost_purchase_id'] ?? null),
                 ), self::countInstead($data['location']));
-                self::done($livewire, 'Use saved');
+                self::done($livewire, $supply, 'Use saved');
             });
     }
 
@@ -106,7 +107,7 @@ class StockActions
             ->action(function (Action $action, Component $livewire, mixed $record, array $data) {
                 self::attempt($action, fn () => self::supply($livewire, $record)
                     ->shrink((float) $data['quantity'], self::locationId($data['location']), $data['reason'] ?? null), self::countInstead($data['location']));
-                self::done($livewire, 'Shrink saved');
+                self::done($livewire, self::supply($livewire, $record), 'Shrink saved');
             });
     }
 
@@ -126,7 +127,7 @@ class StockActions
             ->action(function (Action $action, Component $livewire, mixed $record, array $data) {
                 self::attempt($action, fn () => self::supply($livewire, $record)
                     ->moveStock((float) $data['quantity'], self::locationId($data['location']), self::locationId($data['to'])), self::countInstead($data['location']));
-                self::done($livewire, 'Stock moved');
+                self::done($livewire, self::supply($livewire, $record), 'Stock moved');
             });
     }
 
@@ -245,9 +246,9 @@ class StockActions
         return $choice === self::NO_LOCATION ? null : (int) $choice;
     }
 
-    private static function done(Component $livewire, string $title, ?string $body = null): void
+    private static function done(Component $livewire, Supply $supply, string $title, ?string $body = null): void
     {
-        Notification::make()->success()->title($title)->body($body)->send();
+        Notification::make()->success()->title($title)->body(trim("{$body} {$supply->describeBackOnOrderLists()}"))->send();
 
         // The Stock tab made its rows before the change, and would show the old numbers.
         $livewire->flushCachedTableRecords();

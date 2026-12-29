@@ -13,6 +13,7 @@ use App\Models\Purchase;
 use App\Models\Spool;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -77,9 +78,10 @@ class OrderActions
             ->schema(fn (OrderItem $record) => [
                 self::packages($record)->default($record->packagesOnOrder()),
                 self::note()->default($record->cancel_note),
+                self::putBack($record),
             ])
             ->action(function (Action $action, Component $livewire, OrderItem $record, array $data) {
-                self::attempt($action, fn () => $record->cancel((float) $data['packages'], $data['note']));
+                self::attempt($action, fn () => $record->cancel((float) $data['packages'], $data['note'], $data['put_back'] ?? true));
                 self::done($livewire, 'Canceled');
             });
     }
@@ -112,9 +114,9 @@ class OrderActions
             ->modalCancelActionLabel('Back')
             ->modalWidth(Width::Large)
             ->visible(fn (Order $record) => $record->isOpen())
-            ->schema([self::note()])
+            ->schema(fn (Order $record) => [self::note(), self::putBack($record)])
             ->action(function (Component $livewire, Order $record, array $data) {
-                $record->cancel($data['note']);
+                $record->cancel($data['note'], $data['put_back'] ?? true);
                 self::done($livewire, 'Canceled');
             });
     }
@@ -219,6 +221,15 @@ class OrderActions
     private static function note(): Select
     {
         return ReusableTextSelect::make('note', fn () => OrderItem::query()->whereNotNull('cancel_note')->distinct()->pluck('cancel_note'), 'note');
+    }
+
+    /** Only asked about what is for a project. The general list has everything that is below its minimum anyway. */
+    private static function putBack(Order|OrderItem $record): Checkbox
+    {
+        return Checkbox::make('put_back')
+            ->label('Put back on the order list')
+            ->default(true)
+            ->visible(self::itemsOnOrder($record)->contains(fn (OrderItem $item) => $item->neededOnOrder() > 0));
     }
 
     private static function order(Order|OrderItem $record): Order
