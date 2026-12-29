@@ -22,7 +22,7 @@ class SuppliesTable
     {
         // No Edit button: a row opens the edit page.
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['locations.parent.parent', 'stockPerLocation', ...OnOrder::RELATIONS])->withSum('stockChanges', 'quantity'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['locations.parent.parent', 'purchaseLinks', 'stockPerLocation', ...OnOrder::RELATIONS])->withSum('stockChanges', 'quantity'))
             ->defaultSort('name')
             ->searchable(['purchases.order_number'])
             ->searchPlaceholder('Name, location, store or order number')
@@ -55,7 +55,7 @@ class SuppliesTable
                 StockActions::count()->iconButton()->tooltip('Count')
                     // Each spool, roll or bottle is counted on the page of the supply.
                     ->hidden(fn (Supply $record) => $record->hasSpools()),
-                ItemFields::openPurchaseUrl(fn (Supply $record) => $record->purchase_url),
+                ItemFields::openPurchaseLinks(fn (Supply $record) => $record->purchaseLinks),
             ], position: RecordActionsPosition::BeforeColumns)
             ->filters([
                 Filter::make('low')

@@ -4,16 +4,20 @@ namespace App\Filament\Items;
 
 use App\Exceptions\CannotDownloadImage;
 use App\Filament\PhotoField;
+use App\Filament\Purchases\PurchaseFields;
 use App\Support\ItemImage;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\TextInput;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
 use Livewire\Component;
 
-/** What the forms of a tool and a supply share: the image and the purchase URL. */
+/** What the forms of a tool and a supply share: the image and the purchase links. */
 class ItemFields
 {
     public static function image(): FileUpload
@@ -28,12 +32,26 @@ class ItemFields
             ->columnSpanFull();
     }
 
-    public static function purchaseUrl(): TextInput
+    /** One row for each store. The first one is listed first everywhere. */
+    public static function purchaseLinks(): Repeater
     {
-        return self::url('purchase_url')
-            ->label('Purchase URL')
-            ->live(onBlur: true)
-            ->suffixAction(self::openPurchaseUrl(fn (?string $state) => $state))
+        return Repeater::make('purchaseLinks')
+            ->label('Purchase links')
+            ->relationship()
+            ->orderColumn('position')
+            ->table([
+                TableColumn::make('Store')->width('35%'),
+                TableColumn::make('URL')->markAsRequired(),
+            ])
+            ->schema([
+                PurchaseFields::store()->placeholder('None'),
+                self::url('url')
+                    ->required()
+                    ->live(onBlur: true)
+                    ->suffixAction(self::openUrl()),
+            ])
+            ->defaultItems(0)
+            ->addActionLabel('Add purchase link')
             ->columnSpanFull();
     }
 
@@ -48,17 +66,40 @@ class ItemFields
             ->validationMessages(['url' => 'Enter a full URL that starts with https:// or http://.']);
     }
 
-    /** @param  callable  $url  Gives the URL, or null when there is none. */
-    public static function openPurchaseUrl(callable $url): Action
+    /**
+     * Opens the purchase link in a new tab. When there are several, it asks which one.
+     *
+     * @param  Closure  $links  Gives a collection of PurchaseLinks.
+     */
+    public static function openPurchaseLinks(Closure $links): Action
     {
-        return Action::make('openPurchaseUrl')
-            ->label('Open purchase URL')
-            ->tooltip('Open purchase URL')
+        return Action::make('openPurchaseLinks')
+            ->label(fn (Action $action) => $action->evaluate($links)->count() === 1 ? 'Open purchase link' : 'Purchase links')
+            ->tooltip(fn (Action $action) => $action->getLabel())
             ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
             ->color('gray')
             ->iconButton()
-            ->url($url, shouldOpenInNewTab: true)
-            ->visible(fn (Action $action) => Str::isUrl((string) $action->evaluate($url), ['http', 'https']));
+            ->visible(fn (Action $action) => $action->evaluate($links)->isNotEmpty())
+            ->url(function (Action $action) use ($links) {
+                $all = $action->evaluate($links);
+
+                return $all->count() === 1 ? $all->first()->url : null;
+            }, shouldOpenInNewTab: true)
+            ->modalContent(fn (Action $action) => view('filament.purchase-links', ['links' => $action->evaluate($links)]))
+            ->modalWidth(Width::Medium)
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close');
+    }
+
+    private static function openUrl(): Action
+    {
+        return Action::make('openUrl')
+            ->label('Open')
+            ->tooltip('Open')
+            ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+            ->color('gray')
+            ->url(fn (?string $state) => $state, shouldOpenInNewTab: true)
+            ->visible(fn (?string $state) => Str::isUrl((string) $state, ['http', 'https']));
     }
 
     private static function imageFromUrl(): Action

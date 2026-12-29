@@ -65,7 +65,7 @@ class OrderLists extends Page implements HasTable
                     ->visibleFrom('md'),
             ])
             ->recordActions([
-                ItemFields::openPurchaseUrl(fn (array $record) => $record['purchase_url']),
+                ItemFields::openPurchaseLinks(fn (array $record) => $record['purchase_links']),
             ])
             ->filters([
                 SelectFilter::make('list')
@@ -94,7 +94,7 @@ class OrderLists extends Page implements HasTable
                 'project_id' => $line['needed']?->project_id,
                 'name' => $line['supply']->name,
                 'image' => $line['supply']->imageUrl(),
-                'purchase_url' => $line['supply']->purchase_url,
+                'purchase_links' => $line['supply']->purchaseLinks,
                 'list' => $line['needed']->project->name ?? OrderList::GENERAL,
                 'quantity' => $line['supply']->unit->format($line['quantity']),
                 'in_stock' => $line['supply']->unit->format($line['supply']->totalStock()),

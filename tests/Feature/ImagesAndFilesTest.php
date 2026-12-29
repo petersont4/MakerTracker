@@ -11,6 +11,7 @@ use App\Filament\Resources\Tools\Pages\EditTool;
 use App\Filament\Resources\Tools\Pages\ListTools;
 use App\Models\Attachment;
 use App\Models\Location;
+use App\Models\PurchaseLink;
 use App\Models\Supply;
 use App\Models\Tool;
 use App\Models\User;
@@ -18,6 +19,7 @@ use App\Support\ItemImage;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\Select;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -118,22 +120,47 @@ class ImagesAndFilesTest extends TestCase
         $this->disk->assertMissing($unused)->assertExists([$used, $new]);
     }
 
-    public function test_the_purchase_url_opens_from_the_lists(): void
+    public function test_an_item_has_a_purchase_link_for_each_store(): void
     {
         $supply = Supply::factory()->create(['minimum_stock' => 5]);
-        $without = Supply::factory()->create();
 
-        foreach (['javascript:alert(1)', 'shop.example.com', 'ftp://shop.example.com'] as $wrong) {
-            $this->edit($supply)->fillForm(['purchase_url' => $wrong])->call('save')->assertHasFormErrors(['purchase_url']);
+        foreach ([null, 'javascript:alert(1)', 'shop.example.com', 'ftp://shop.example.com'] as $wrong) {
+            $this->edit($supply)->set('data.purchaseLinks', ['a' => ['store' => null, 'url' => $wrong]])
+                ->call('save')->assertHasFormErrors(['purchaseLinks.a.url']);
         }
 
-        $url = 'https://shop.example.com/m2?size=12';
-        $this->edit($supply)->fillForm(['purchase_url' => $url])->call('save')->assertHasNoFormErrors();
+        $this->edit($supply)
+            ->set('data.purchaseLinks', [
+                'a' => ['store' => 'Corner Store', 'url' => 'https://corner.example.com/m2?size=12'],
+                'b' => ['store' => null, 'url' => 'https://www.other.example.com/m2'],
+            ])
+            ->call('save')->assertHasNoFormErrors();
+
+        $this->assertSame(['Corner Store', 'other.example.com'], $supply->purchaseLinks()->get()->map->label()->all());
+        // The store can be chosen everywhere else too.
+        Livewire::test(CreateSupply::class)->assertFormFieldExists('purchase.store', fn (Select $field) => array_key_exists('Corner Store', $field->getOptions()));
+
+        $supply->delete();
+        $this->assertSame(0, PurchaseLink::count());
+    }
+
+    public function test_the_lists_open_the_only_link_and_ask_which_one_when_there_are_more(): void
+    {
+        $one = Supply::factory()->has(PurchaseLink::factory()->state(['url' => 'https://example.com/one']))->create(['minimum_stock' => 5]);
+        $two = Supply::factory()->has(PurchaseLink::factory()->count(2)->sequence(['store' => 'Store A'], ['store' => 'Store B']))->create(['minimum_stock' => 5]);
+        $none = Supply::factory()->create();
+        $button = TestAction::make('openPurchaseLinks');
 
         Livewire::test(ListSupplies::class)
-            ->assertActionHasUrl(TestAction::make('openPurchaseUrl')->table($supply), $url)
-            ->assertActionHidden(TestAction::make('openPurchaseUrl')->table($without));
-        Livewire::test(OrderLists::class)->assertSee($url);
+            ->assertActionHasUrl($button->table($one), 'https://example.com/one')
+            ->assertActionHidden(TestAction::make('openPurchaseLinks')->table($none))
+            ->mountAction(TestAction::make('openPurchaseLinks')->table($two))
+            ->assertMountedActionModalSee(['Store A', 'Store B']);
+
+        Livewire::test(OrderLists::class)
+            ->assertSee('https://example.com/one')
+            ->mountAction(TestAction::make('openPurchaseLinks')->table("supply:{$two->id}"))
+            ->assertMountedActionModalSee(['Store A', 'Store B']);
     }
 
     public function test_files_and_links_are_added_renamed_and_deleted(): void

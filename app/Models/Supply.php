@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * Filament is a supply with a brand, a material and a color. Those are its name, and it always comes in spools of grams.
  */
-#[Fillable(['name', 'supply_category_id', 'unit', 'package_type_id', 'filament_brand_id', 'filament_material_id', 'color_name', 'color_hex', 'usual_location_id', 'minimum_stock', 'image', 'purchase_url', 'notes'])]
+#[Fillable(['name', 'supply_category_id', 'unit', 'package_type_id', 'filament_brand_id', 'filament_material_id', 'color_name', 'color_hex', 'usual_location_id', 'minimum_stock', 'image', 'notes'])]
 class Supply extends Model
 {
     /** @use HasFactory<SupplyFactory> */

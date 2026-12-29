@@ -101,5 +101,10 @@
     .app-summary { cursor: pointer; font-size: .875rem; text-decoration: underline; }
     .app-without-position { display: grid; gap: .35rem; font-size: .875rem; }
     .app-map-scroll + .app-without-position, .app-note + .app-without-position { margin-top: 1rem; }
+    .app-choices { display: grid; gap: .5rem; }
+    .app-choices a { display: grid; padding: .6rem .75rem; border: 1px solid var(--gray-300); border-radius: .5rem; overflow-wrap: anywhere; }
+    .app-choices a:hover, .app-choices a:focus-visible { border-color: var(--gray-500); }
+    .dark .app-choices a { border-color: var(--gray-700); }
+    .app-choices strong { font-weight: 600; }
     .app-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
 </style>

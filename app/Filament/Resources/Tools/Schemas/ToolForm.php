@@ -34,7 +34,7 @@ class ToolForm
                         RateField::make('hourly_rate')
                             ->visible(fn (Get $get) => $get('is_printer')),
                         ItemFields::image(),
-                        ItemFields::purchaseUrl(),
+                        ItemFields::purchaseLinks(),
                         Textarea::make('notes')
                             ->autosize()
                             ->maxLength(5000),

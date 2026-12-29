@@ -3,11 +3,12 @@
 namespace App\Models\Concerns;
 
 use App\Models\Attachment;
+use App\Models\PurchaseLink;
 use App\Support\ItemImage;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
-/** Shared by tools and supplies: an image that is used as the icon, and files and links such as datasheets. */
+/** Shared by tools and supplies: an image that is used as the icon, purchase links, and files and links such as datasheets. */
 trait HasImageAndFiles
 {
     protected static function bootHasImageAndFiles(): void
@@ -31,6 +32,16 @@ trait HasImageAndFiles
     public function attachments(): HasMany
     {
         return $this->hasMany(Attachment::class);
+    }
+
+    /**
+     * Its pages in stores, in the order that was chosen.
+     *
+     * @return HasMany<PurchaseLink, $this>
+     */
+    public function purchaseLinks(): HasMany
+    {
+        return $this->hasMany(PurchaseLink::class)->orderBy('position')->orderBy('id');
     }
 
     public function imageUrl(): ?string

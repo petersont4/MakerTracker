@@ -92,7 +92,7 @@ class SupplyForm
                         LocationField::make()->hidden(self::hasSpools(...)),
                         LocationField::usual()->visible(self::hasSpools(...)),
                         ItemFields::image(),
-                        ItemFields::purchaseUrl(),
+                        ItemFields::purchaseLinks(),
                         Textarea::make('notes')
                             ->autosize()
                             ->maxLength(5000)

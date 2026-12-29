@@ -19,7 +19,7 @@ class ToolsTable
     {
         // No Edit button: a row opens the edit page.
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['locations.parent.parent', ...OnOrder::RELATIONS]))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['locations.parent.parent', 'purchaseLinks', ...OnOrder::RELATIONS]))
             ->defaultSort('name')
             ->searchable(['purchases.order_number'])
             ->searchPlaceholder('Name, location, store or order number')
@@ -38,7 +38,7 @@ class ToolsTable
             ])
             // In front, because the columns can be wider than the screen.
             ->recordActions([
-                ItemFields::openPurchaseUrl(fn (Tool $record) => $record->purchase_url),
+                ItemFields::openPurchaseLinks(fn (Tool $record) => $record->purchaseLinks),
             ], position: RecordActionsPosition::BeforeColumns)
             ->filters([
                 OnOrder::filter(),

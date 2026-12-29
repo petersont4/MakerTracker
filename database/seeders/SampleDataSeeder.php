@@ -86,10 +86,12 @@ class SampleDataSeeder extends Seeder
 
         foreach ($drawings as $name => [$color, $isSpool]) {
             $item = Supply::query()->firstWhere('name', $name) ?? Tool::query()->where('name', $name)->sole();
-            $item->update(['image' => $this->drawing($color, $isSpool), 'purchase_url' => 'https://example.com/'.Str::slug($name)]);
+            $item->update(['image' => $this->drawing($color, $isSpool)]);
+            $item->purchaseLinks()->create(['store' => $isSpool ? 'Sample Printing' : 'Sample Electronics', 'url' => 'https://example.com/'.Str::slug($name), 'position' => 1]);
         }
 
         $board = Supply::query()->where('name', 'ESP32 development board')->sole();
+        $board->purchaseLinks()->create(['store' => 'Sample Online', 'url' => 'https://example.com/online/esp32', 'position' => 2]);
         Attachment::factory()->for($board)->create(['name' => 'Datasheet', 'url' => 'https://example.com/esp32-datasheet']);
         Attachment::factory()->for($board)->file("Sample notes about the pins of this board.\n")->create(['name' => 'Pins.txt']);
     }
