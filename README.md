@@ -3,7 +3,7 @@
 Inventory management for a makerspace: tools, supplies, where they are and what they are used for.
 
 **Working now:** tools and supplies with their purchases, stock counts per location, orders and order lists, spools of filament, the places they are kept with a map of the wall,
-projects with their labor and printer hours, customers, estimates, invoices and payments, logins, accounts and site settings. The rest of the inventory is being built. The
+projects with their labor and printer hours, customers, estimates, invoices and payments, imports from Excel, logins, accounts and site settings. The rest of the inventory is being built. The
 [milestones](https://github.com/petersont4/MakerTracker/milestones) show what is planned.
 
 Built with [Laravel](https://laravel.com/docs) and
@@ -119,6 +119,38 @@ received or canceled, and don't count as stock before that.
 - To take back something that was received, delete its purchase on the page of the tool or supply. It is then on
   order again.
 
+## Import
+
+**Import** adds many things at once from an Excel file (.xlsx). It shows a preview first, where rows can be skipped or
+changed, and nothing is added before **Import** is clicked. The columns can be in any order, and others are skipped.
+The first row has their names.
+
+An inventory has a row for each item in each location:
+
+| Column | |
+| --- | --- |
+| Item | A supply with the same name gets the quantity added. Otherwise, it is a new one |
+| Location | The full name, such as `Drawer wall > M2 > M2 Nut`. Locations that don't exist yet are made |
+| QTY | How many there are |
+| Category | Optional. For new supplies, and ones without a category |
+| Unit | Optional: pieces, feet, meters, grams or milliliters. Without one, it is pieces |
+
+What is added this way is a purchase without a known cost. A new drawer or compartment has no position, so it is listed
+under the **Location map** until its row and column are filled in.
+
+Receipts have a row for each item, and become orders that are **On order**:
+
+| Column | |
+| --- | --- |
+| Store, Order number, Date | Rows with the same store and order number are one order. A row without these belongs to the order above it. The order number is optional |
+| Item, QTY, Category, Unit | The same as above. An item can be linked to one with another name in the preview |
+| Cost | Optional. What one costs, without shipping and tax |
+| Shipping, Tax, Expected, Tracking | Optional, and once per order |
+| Package type, Size | Optional, such as `pack` and `100`. The quantity and cost are then per package |
+| Type | Optional. `Tool` for a new item that is a tool |
+
+In the code, `app/Imports` reads the file and works out what each row does.
+
 ## Order lists
 
 **Order lists** has everything that has to be ordered. Checked lines become one order, and the same supply on several
@@ -207,7 +239,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 
 | Folder | What is in it |
 | --- | --- |
-| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `Attachment` (a file or link of a tool or supply), `Project`, `NeededSupply` (what a project still needs), `ProjectStatus`, `TimeEntry` (labor or printer hours), `ExpectedHours`, `ProjectCharge`, `Payment`, `PaymentMethod`, `Invoice`, `InvoiceLine` and `Customer` |
+| `app/Models` | The data: `User` (an account), `SiteSetting`, `Tool`, `Supply`, `SupplyCategory`, `PackageType` (what a supply is bought in), `Purchase` (of a tool or a supply), `Order` and `OrderItem` (what was ordered), `StockChange` (what went in or out of stock), `Spool` (a spool, roll or bottle), `FilamentBrand`, `EmptySpool` (what a brand's spools weigh), `FilamentMaterial`, `Location` (a place things are kept), `Attachment` (a file or link of a tool or supply), `Project`, `NeededSupply` (what a project still needs), `ProjectStatus`, `TimeEntry` (labor or printer hours), `ExpectedHours`, `ProjectCharge`, `Payment`, `PaymentMethod`, `Invoice`, `InvoiceLine`, `Customer`, and `Import` and `ImportRow` (an uploaded Excel file) |
 | `app/Filament` | The pages. `Pages` has single pages, `Resources` has the ones with a list and a form, and `Auth` has logging in and the profile |
 | `app/Providers/Filament/AdminPanelProvider.php` | Puts the pages together: the menu, colors and login |
 | `app/Filament/Items` | What the tool and supply pages share: the image, the purchase URL, and the Files and links tab |
@@ -216,6 +248,7 @@ Run the tests with `php artisan test`, and tidy the code style with `vendor/bin/
 | `app/Filament/Spools` | The lists of spools, rolls and bottles, their buttons, and the fields of a filament |
 | `app/Filament/Orders` | What pages share about orders: the fields of an item, the Receive and Cancel buttons, and the On order column |
 | `app/Filament/Pages/OrderLists.php` | The order lists. `app/Filament/Orders/OrderList.php` works out what is on them |
+| `app/Filament/Pages/ImportFile.php` | The Import page. `app/Imports` works out what is imported |
 | `app/Filament/Projects` | The Project field, for what something is used for |
 | `app/Filament/Invoices` | The Estimate and Create invoice buttons, and the fields of a payment |
 | `app/Filament/ReusableTextSelect.php` | A dropdown of texts used before, such as stores, with a button to add one |

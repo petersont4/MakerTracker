@@ -11,7 +11,7 @@
         $inside = $location;
 
         foreach ($location->ancestors() as $ancestor) {
-            if ($ancestor->hasGrid()) {
+            if ($ancestor->hasGrid() && $inside->isPlaced()) {
                 $grids[$ancestor->id]['location'] = $ancestor;
                 $grids[$ancestor->id]['highlighted'][] = $inside->id;
             }

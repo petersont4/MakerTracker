@@ -14,6 +14,13 @@
             <x-slot name="heading">{{ $location->type === LocationType::Board ? 'Map' : 'Compartments' }}</x-slot>
             <x-slot name="description">Click an empty space to add something, or an item on the map to open it.</x-slot>
             <x-grid-map :location="$location" :can-add="true" />
+            <x-locations-without-position :location="$location" />
+        </x-filament::section>
+    @elseif ($location->type->canHaveGrid() && $location->children->isNotEmpty())
+        <x-filament::section>
+            <x-slot name="heading">{{ $location->type === LocationType::Board ? 'Drawers and hooks' : 'Compartments' }}</x-slot>
+            <x-slot name="description">To give these a position, choose Edit and fill in how many columns and rows this {{ $location->type === LocationType::Board ? 'board' : 'drawer' }} has.</x-slot>
+            <x-locations-without-position :location="$location" />
         </x-filament::section>
     @elseif ($location->type === LocationType::Drawer)
         <p class="app-note">This drawer has no compartments. To divide it, choose Edit and fill in how many columns and rows it has.</p>

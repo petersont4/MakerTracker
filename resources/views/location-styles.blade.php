@@ -98,5 +98,8 @@
     .app-stack { display: grid; gap: 1.5rem; }
     .app-matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: .35rem 1rem; margin-top: 1rem; font-size: .875rem; }
     .app-matches a, .app-links a { text-decoration: underline; }
+    .app-summary { cursor: pointer; font-size: .875rem; text-decoration: underline; }
+    .app-without-position { display: grid; gap: .35rem; font-size: .875rem; }
+    .app-map-scroll + .app-without-position, .app-note + .app-without-position { margin-top: 1rem; }
     .app-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
 </style>
