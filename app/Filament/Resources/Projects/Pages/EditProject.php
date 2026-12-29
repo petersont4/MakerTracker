@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Projects\Pages;
 
+use App\Filament\Invoices\InvoiceActions;
 use App\Filament\Resources\Projects\ProjectResource;
 use App\Filament\Stock\StockActions;
 use App\Models\Project;
@@ -24,6 +25,9 @@ class EditProject extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            InvoiceActions::estimate(),
+            InvoiceActions::create(),
+            InvoiceActions::open(),
             DeleteAction::make()
                 ->disabled(fn (Project $record) => $this->whyKept($record) !== null)
                 ->tooltip(fn (Project $record) => $this->whyKept($record))
@@ -34,8 +38,10 @@ class EditProject extends EditRecord
     private function whyKept(Project $project): ?string
     {
         return match (true) {
+            $project->invoice()->exists() => 'This project has an invoice. Delete that first.',
             $project->stockChanges()->exists() => 'Supplies were used for this project. Remove those first.',
             $project->timeEntries()->exists() => 'Hours were added to this project. Remove those first.',
+            $project->payments()->exists() => 'This project has payments. Remove those first.',
             default => null,
         };
     }

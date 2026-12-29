@@ -3,10 +3,14 @@
 namespace App\Filament\Pages;
 
 use App\Filament\ColorSchemeField;
+use App\Filament\MarkupField;
+use App\Filament\PhotoField;
 use App\Filament\RateField;
 use App\Models\SiteSetting;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -57,6 +61,41 @@ class SiteSettings extends Page
                     ->aside()
                     ->schema([
                         RateField::make('labor_rate'),
+                    ]),
+                Section::make('Materials')
+                    ->description('New projects start with this markup.')
+                    ->aside()
+                    ->schema([
+                        MarkupField::make()->label('Markup'),
+                    ]),
+                Section::make('Estimates and invoices')
+                    ->description('Shown at the top of the PDF.')
+                    ->aside()
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('business_name')
+                            ->label('Name')
+                            ->trim()
+                            ->maxLength(255)
+                            ->columnSpanFull(),
+                        Textarea::make('business_address')
+                            ->label('Address')
+                            ->autosize()
+                            ->maxLength(1000)
+                            ->columnSpanFull(),
+                        TextInput::make('business_email')
+                            ->label('Email')
+                            ->email()
+                            ->trim()
+                            ->maxLength(255),
+                        TextInput::make('business_phone')
+                            ->label('Phone')
+                            ->trim()
+                            ->maxLength(255),
+                        PhotoField::make('logo', SiteSetting::LOGO_DISK, SiteSetting::LOGO_FOLDER)
+                            ->automaticallyResizeImagesToWidth('800')
+                            ->automaticallyResizeImagesToHeight('800')
+                            ->columnSpanFull(),
                     ]),
             ]);
     }

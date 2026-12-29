@@ -2,20 +2,17 @@
 
 namespace App\Filament\Resources\Projects;
 
-use App\Filament\NumberField;
 use App\Filament\Stock\StockActions;
+use App\Filament\TimeFields;
 use App\Models\Project;
 use App\Models\TimeEntry;
 use App\Support\Money;
-use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Component;
-use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -109,8 +106,7 @@ abstract class TimeRelationManager extends RelationManager
             ->modalWidth(Width::Large)
             ->fillForm(fn (TimeEntry $record) => [
                 'tool_id' => $record->tool_id,
-                'hours' => intdiv($record->minutes, 60),
-                'minutes' => $record->minutes % 60,
+                ...TimeFields::fill($record->minutes),
                 'hourly_rate' => $record->rate(),
                 'worked_on' => $record->worked_on,
                 'note' => $record->note,
@@ -144,20 +140,7 @@ abstract class TimeRelationManager extends RelationManager
     {
         return [
             ...$this->extraFields(),
-            // A slicer shows hours and minutes too, so nobody has to work out decimals.
-            Grid::make(2)->schema([
-                NumberField::make('hours', decimals: fn () => 0)
-                    ->minValue(0)
-                    ->maxValue(9_999)
-                    ->requiredWithout('minutes')
-                    ->validationMessages(['required_without' => 'Enter the time.'])
-                    ->rule(fn (Get $get) => $this->someTime($get)),
-                NumberField::make('minutes', decimals: fn () => 0)
-                    ->minValue(0)
-                    ->maxValue(59)
-                    // With hours filled in, the message is there already.
-                    ->rule(fn (Get $get) => $this->someTime($get), fn (Get $get) => blank($get('hours'))),
-            ]),
+            TimeFields::make(),
             DatePicker::make('worked_on')
                 ->label('Date')
                 ->default(fn () => today())
@@ -169,15 +152,6 @@ abstract class TimeRelationManager extends RelationManager
         ];
     }
 
-    private function someTime(Get $get): Closure
-    {
-        return function (string $attribute, mixed $value, Closure $fail) use ($get) {
-            if ((int) $get('hours') === 0 && (int) $get('minutes') === 0) {
-                $fail('Enter the time.');
-            }
-        };
-    }
-
     /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -186,7 +160,7 @@ abstract class TimeRelationManager extends RelationManager
     {
         return [
             ...Arr::except($data, ['hours', 'minutes']),
-            'minutes' => (int) $data['hours'] * 60 + (int) $data['minutes'],
+            'minutes' => TimeFields::minutes($data),
         ];
     }
 

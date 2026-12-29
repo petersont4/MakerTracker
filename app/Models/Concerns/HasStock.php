@@ -71,6 +71,20 @@ trait HasStock
             ->whereColumn('supply_id', 'supplies.id'));
     }
 
+    /**
+     * What one will probably cost when it is used next: the highest cost of what is in stock, or without any stock,
+     * the highest cost it was ever bought at. Null when that isn't known.
+     */
+    public function nextUnitCost(): ?float
+    {
+        $inStock = $this->hasSpools()
+            ? $this->mostExpensivePurchaseLeft()?->id
+            : collect($this->leftPerPurchase())->filter(fn (float $left, int|string $id) => $left > 0 && $id !== '')->keys()->first();
+        $purchases = $this->purchases()->with('supply.purchases')->get();
+
+        return $purchases->find($inStock)?->unitCostWhenUsed() ?? $purchases->map->unitCost()->max();
+    }
+
     /** Takes some out without a project. The most expensive goes first. */
     public function shrink(float $quantity, ?int $locationId, ?string $reason = null): void
     {

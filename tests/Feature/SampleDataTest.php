@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\Invoice;
 use App\Models\Location;
 use App\Models\Order;
 use App\Models\Project;
@@ -42,6 +43,7 @@ class SampleDataTest extends TestCase
             $this->assertSame([12, 11], [Spool::count(), Spool::query()->notEmpty()->count()]);
             $this->assertSame(3, Customer::count());
             $this->assertSame(6, Project::count());
+            $this->assertSame([1001], Invoice::query()->pluck('number')->all());
             $this->assertSame(['M2 x 12 hex socket head screw', 'Sample Filament PETG Orange'], Supply::query()->low()->orderBy('name')->pluck('name')->all());
             $this->assertNoDrawersOverlap();
         }
